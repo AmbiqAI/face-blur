@@ -1,0 +1,45 @@
+schema_version: 2
+project:
+  name: nsx_face_blur_app
+targets:
+  default: apollo330mP_evb
+  supported:
+    - apollo330mP_evb
+    - apollo510_evb
+    - apollo510b_evb
+    - apollo510dL_evb
+    - apollo4p_evb
+toolchain: arm-none-eabi-gcc
+channel: stable
+modules:
+  - nsx-ambiq-usb
+  - nsx-usb
+  - nsx-timer
+  - nsx-power
+  - nsx-helia-rt
+  - name: nsx-face-blur
+    source:
+      path: ../module
+features: {}
+module_registry:
+  projects:
+    helia-rt:
+      url: https://github.com/AmbiqAI/helia-rt.git
+      revision: helia-rt-v2.0.0
+    ns-cmsis-nn:
+      url: https://github.com/AmbiqAI/ns-cmsis-nn.git
+      revision: v7.41.0
+  modules:
+    nsx-face-blur:
+      project: nsx-face-blur
+      revision: local
+      local_path: ../module
+      metadata: nsx-module.yaml
+    nsx-helia-rt:
+      project: helia-rt
+      revision: helia-rt-v2.0.0
+      metadata: modules/helia-rt/nsx/nsx-module.yaml
+    nsx-cmsis-nn:
+      project: ns-cmsis-nn
+      revision: v7.41.0
+      metadata: modules/ns-cmsis-nn/nsx/nsx-module.yaml

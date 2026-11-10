@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Host tests: pipeline kernels, the public API's fail-closed behaviour, and the viewer parser.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SRC="$ROOT/module/src"
+OUT="$ROOT/tests/.build"
+mkdir -p "$OUT"
+cd "$ROOT"
+
+cc -std=c11 -Wall -Wextra -Werror -I"$SRC" "$SRC/jpeg_scan.c" tests/jpeg_scan_test.c -o "$OUT/jpeg_scan_test"
+"$OUT/jpeg_scan_test"
+cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -I"$SRC" "$SRC/crc32.c" \
+  tests/crc32_test.c -o "$OUT/crc32_test"
+"$OUT/crc32_test"
+cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -I"$SRC" "$SRC/face_blur.c" \
+  "$SRC/face_seg.c" "$SRC/frame_resample.c" tests/face_pipeline_test.c -lm -o "$OUT/face_pipeline_test"
+"$OUT/face_pipeline_test" tests/fixtures/face_golden.bin
+
+CRC=$(python3 -c "import zlib; print('0x%08Xu' % zlib.crc32(bytes(range(1, 17))))")
+for f in crc32.c face_blur.c face_seg.c frame_resample.c; do
+  cc -c -std=c11 -O1 -fsanitize=undefined -I"$SRC" "$SRC/$f" -o "$OUT/${f%.c}.o"
+done
+# An isolated copy, so the sources' quoted includes find the stubbed model_runner.h.
+UNIT="$OUT/unit"
+rm -rf "$UNIT"
+mkdir -p "$UNIT"
+cp "$SRC"/*.h "$SRC/nsx_face_blur.cc" "$SRC/face_mode.cc" "$UNIT/"
+rm "$UNIT/model_runner.h"
+c++ -std=c++17 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all \
+  -DNSX_FB_FAULT_INJECT=1 -DNSX_FB_MODEL_SIZE=16u "-DNSX_FB_MODEL_CRC32=$CRC" -DNSXV_CPU_MHZ=250 \
+  -Itests/stubs -I"$UNIT" -Imodule/includes-api \
+  "$UNIT/nsx_face_blur.cc" "$UNIT/face_mode.cc" tests/face_blur_api_test.cc \
+  "$OUT/crc32.o" "$OUT/face_blur.o" "$OUT/face_seg.o" "$OUT/frame_resample.o" -lm -o "$OUT/face_blur_api_test"
+"$OUT/face_blur_api_test"
+
+c++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=undefined -fno-sanitize-recover=all -DEXPECT_MODEL_CRC_FAILURE \
+  -DNSX_FB_FAULT_INJECT=1 -DNSX_FB_MODEL_SIZE=16u -DNSX_FB_MODEL_CRC32=0xDEADBEEFu -DNSXV_CPU_MHZ=250 \
+  -Itests/stubs -I"$UNIT" -Imodule/includes-api \
+  "$UNIT/nsx_face_blur.cc" "$UNIT/face_mode.cc" tests/face_blur_api_test.cc \
+  "$OUT/crc32.o" "$OUT/face_blur.o" "$OUT/face_seg.o" "$OUT/frame_resample.o" -lm -o "$OUT/face_blur_crc_test"
+"$OUT/face_blur_crc_test"
+
+node --test tests/web_parser.test.mjs
+"$ROOT/tools/.venv/bin/python" -m pytest -q tests/test_view.py

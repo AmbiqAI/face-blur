@@ -1,0 +1,60 @@
+schema_version: 1
+
+module:
+  name: nsx-face-blur
+  type: algorithm
+  version: "0.1.0"
+
+support:
+  ambiqsuite: true
+  zephyr: false
+
+summary: >-
+  Standalone on-device face blurring: Arducam JPEG capture, the 192 px INT8
+  face_blur_seg192 segmenter and a fail-closed mask-shaped Gaussian blur.
+
+capabilities:
+  - face_blur
+  - privacy
+  - inference
+
+use_cases:
+  - blur faces on the device before any frame leaves it
+
+agent_keywords:
+  - face
+  - blur
+  - privacy
+  - segmentation
+
+build:
+  cmake:
+    package: nsx_face_blur
+    targets:
+      - nsx::face_blur
+
+depends:
+  required:
+    - nsx-core
+    - nsx-soc-hal
+    - nsx-helia-rt
+    - nsx-cmsis-nn
+  optional: []
+
+compatibility:
+  boards:
+    - apollo330mP_evb
+    - apollo510_evb
+    - apollo510b_evb
+    - apollo510dL_evb
+    - apollo4p_evb
+    - apollo4p_blue_kbr_evb
+    - apollo4p_blue_kxr_evb
+  socs:
+    - apollo330P
+    - apollo510
+    - apollo510b
+    - apollo510L
+    - apollo4p
+  toolchains:
+    - arm-none-eabi-gcc

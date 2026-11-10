@@ -1,0 +1,304 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * Standalone face blur: boots straight into capture -> segment -> blur and
+ * streams only sanitized frames over WebUSB to web/index.html. The pipeline keeps
+ * running with no viewer attached; statistics also go to SWO.
+ */
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "am_mcu_apollo.h"
+#include "nsx_core.h"
+#include "nsx_face_blur.h"
+#include "nsx_mem.h"
+#include "nsx_power.h"
+#include "nsx_timer.h"
+#include "nsx_usb.h"
+
+#define WIRE_MAGIC 0x31564246u /* "FBV1" */
+#define WIRE_FLAG_FALLBACK 0x01u
+#define WIRE_FLAG_CAMERA_DOWN 0x40u
+#define WIRE_FLAG_MODEL_FAILED 0x80u
+
+#define HALF_W (NSX_FB_FRAME_WIDTH / 2u)
+#define HALF_H (NSX_FB_FRAME_HEIGHT / 2u)
+#define MIN_WRITE_BYTES 8192u
+#define STALL_US 250000u
+#define CAMERA_RETRY_US 10000000u
+#define STATUS_PERIOD_US 1000000u
+#define STATS_PERIOD_US 5000000u
+
+typedef struct __attribute__((packed)) {
+    uint32_t magic;
+    uint16_t width;
+    uint16_t height;
+    uint32_t sequence;
+    uint32_t payload_bytes;
+    uint32_t payload_crc32;
+    uint16_t fps_x100;
+    uint8_t regions;
+    uint8_t flags;
+    uint32_t inference_us;
+    uint32_t total_us;
+} wire_header_t;
+_Static_assert(sizeof(wire_header_t) == 32u, "wire header must be 32 bytes");
+
+typedef struct {
+    bool active;
+    bool in_pump;
+    bool holding;
+    nsx_fb_frame_t held;
+    wire_header_t header;
+    uint32_t head_off;
+    const uint8_t *body;
+    uint32_t body_len;
+    uint32_t body_off;
+    uint32_t last_progress_us;
+    uint32_t sent;
+    uint32_t aborted;
+} sender_t;
+
+static NSX_MEM_SRAM_BSS uint8_t g_usb_tx[4096] __attribute__((aligned(16)));
+static NSX_MEM_SRAM_BSS uint8_t g_usb_rx[4096] __attribute__((aligned(16)));
+#if NSX_FB_USB_HALF_RES
+static NSX_MEM_SRAM_BSS uint16_t g_half[HALF_W * HALF_H] __attribute__((aligned(32)));
+#endif
+
+static const nsx_usb_device_desc_t g_usb_descriptor = {
+    .vid = 0xCAFE,
+    .pid = 0x4013,
+    .manufacturer = "AmbiqAI",
+    .product = "NSX Face Blur",
+    .serial = "NSXFB0001",
+    .cdc_interface = "NSX Face Blur Log",
+    .vendor_interface = "NSX Face Blur Stream",
+    .webusb_url = "localhost:8010/",
+};
+
+static nsx_usb_config_t g_usb = {
+    .tx_buffer = g_usb_tx,
+    .tx_buffer_len = sizeof(g_usb_tx),
+    .rx_buffer = g_usb_rx,
+    .rx_buffer_len = sizeof(g_usb_rx),
+    .poll_interval_us = NSX_USB_DEFAULT_POLL_US,
+    .timeout_ms = NSX_USB_DEFAULT_TIMEOUT_MS,
+    .device_desc = &g_usb_descriptor,
+};
+
+static nsx_timer_config_t g_timer = {
+    .api = &nsx_timer_V1_0_0,
+    .timer = NSX_TIMER_COUNTER,
+    .enableInterrupt = false,
+};
+
+static sender_t g_tx;
+static bool g_usb_ok;
+static uint32_t g_sequence;
+static uint16_t g_fps_x100;
+
+static void sender_finish(bool ok) {
+    if (g_tx.holding) {
+        (void)nsx_face_blur_release(&g_tx.held);
+        g_tx.holding = false;
+    }
+    if (ok) {
+        ++g_tx.sent;
+    } else {
+        ++g_tx.aborted;
+    }
+    g_tx.active = false;
+}
+
+/* Writes what the USB FIFO takes now, without waiting; a stalled host aborts the frame. */
+static void sender_pump(void) {
+    if (!g_tx.active || g_tx.in_pump) {
+        return;
+    }
+    g_tx.in_pump = true;
+    if (!nsx_usb_vendor_connected(&g_usb)) {
+        sender_finish(false);
+        g_tx.in_pump = false;
+        return;
+    }
+    const uint32_t head_left = sizeof(g_tx.header) - g_tx.head_off;
+    const uint32_t left = head_left != 0u ? head_left : g_tx.body_len - g_tx.body_off;
+    const uint8_t *src = head_left != 0u ? (const uint8_t *)&g_tx.header + g_tx.head_off : g_tx.body + g_tx.body_off;
+    const uint32_t avail = nsx_usb_vendor_write_available(&g_usb);
+    const uint32_t want = left < MIN_WRITE_BYTES ? left : MIN_WRITE_BYTES;
+    if (avail < want) {
+        if (nsx_face_blur_now_us() - g_tx.last_progress_us > STALL_US) {
+            sender_finish(false);
+        }
+        g_tx.in_pump = false;
+        return;
+    }
+    uint32_t written = 0u;
+    const uint32_t n = left < avail ? left : avail;
+    if (nsx_usb_vendor_send(&g_usb, src, n, &written) != NSX_STATUS_SUCCESS && written == 0u) {
+        sender_finish(false);
+        g_tx.in_pump = false;
+        return;
+    }
+    if (written != 0u) {
+        g_tx.last_progress_us = nsx_face_blur_now_us();
+        if (head_left != 0u) {
+            g_tx.head_off += written;
+        } else {
+            g_tx.body_off += written;
+        }
+    }
+    if (g_tx.head_off == sizeof(g_tx.header) && g_tx.body_off == g_tx.body_len) {
+        sender_finish(true);
+    }
+    g_tx.in_pump = false;
+}
+
+static void sender_begin(const uint8_t *body, uint32_t body_len, uint16_t width, uint16_t height, uint8_t regions,
+                         uint8_t flags, uint32_t inference_us, uint32_t total_us) {
+    g_tx.header = (wire_header_t){
+        .magic = WIRE_MAGIC,
+        .width = width,
+        .height = height,
+        .sequence = g_sequence++,
+        .payload_bytes = body_len,
+        .payload_crc32 = body_len != 0u ? nsx_face_blur_crc32(body, body_len) : 0u,
+        .fps_x100 = g_fps_x100,
+        .regions = regions,
+        .flags = flags,
+        .inference_us = inference_us,
+        .total_us = total_us,
+    };
+    g_tx.head_off = 0u;
+    g_tx.body = body;
+    g_tx.body_len = body_len;
+    g_tx.body_off = 0u;
+    g_tx.last_progress_us = nsx_face_blur_now_us();
+    g_tx.active = true;
+}
+
+/* Takes ownership of the frame: it is released here or when the send completes. */
+static void offer_frame(nsx_fb_frame_t *frame) {
+    if (!g_usb_ok || g_tx.active || !nsx_usb_vendor_connected(&g_usb)) {
+        (void)nsx_face_blur_release(frame);
+        return;
+    }
+    const uint8_t flags = (frame->flags & NSX_FB_FLAG_FALLBACK) != 0u ? WIRE_FLAG_FALLBACK : 0u;
+#if NSX_FB_USB_HALF_RES
+    const nsx_fb_status_t status = nsx_face_blur_downsample_half(frame->pixels, frame->width, frame->height, g_half,
+                                                                 HALF_W * HALF_H);
+    const uint8_t regions = frame->regions;
+    const uint32_t inference_us = frame->inference_us;
+    const uint32_t total_us = frame->total_us;
+    (void)nsx_face_blur_release(frame);
+    if (status == NSX_FB_OK) {
+        sender_begin((const uint8_t *)g_half, sizeof(g_half), HALF_W, HALF_H, regions, flags, inference_us, total_us);
+    }
+#else
+    g_tx.held = *frame;
+    g_tx.holding = true;
+    sender_begin((const uint8_t *)frame->pixels, (uint32_t)frame->width * frame->height * 2u, frame->width,
+                 frame->height, frame->regions, flags, frame->inference_us, frame->total_us);
+#endif
+}
+
+static void offer_status(uint8_t flags) {
+    if (g_usb_ok && !g_tx.active && nsx_usb_vendor_connected(&g_usb)) {
+        sender_begin(NULL, 0u, 0u, 0u, 0u, flags, 0u, 0u);
+    }
+}
+
+static void print_stats(void) {
+    nsx_fb_stats_t s;
+    if (nsx_face_blur_stats(&s) == NSX_FB_OK) {
+        nsx_printf("fps %u.%02u frames %lu dropped %lu fallback %lu infer_err %lu cam_err %lu arena %lu bus %lu "
+                   "sent %lu aborted %lu\r\n",
+                   g_fps_x100 / 100u, g_fps_x100 % 100u, (unsigned long)s.frames, (unsigned long)s.dropped,
+                   (unsigned long)s.fallbacks, (unsigned long)s.inference_errors, (unsigned long)s.camera_errors,
+                   (unsigned long)s.arena_used_bytes, (unsigned long)s.camera_bus_hz, (unsigned long)g_tx.sent,
+                   (unsigned long)g_tx.aborted);
+    }
+}
+
+int main(void) {
+    nsx_core_config_t core = {.api = &nsx_core_V1_0_0};
+    (void)nsx_core_init(&core);
+    __enable_irq();
+    (void)nsx_cache_enable();
+    nsx_itm_printf_enable();
+
+    if (nsx_power_configure(&nsx_power_all_on) != NSX_STATUS_SUCCESS ||
+        nsx_power_set_performance_mode(NSX_POWER_PERF_HIGH) != NSX_STATUS_SUCCESS) {
+        nsx_printf("Power setup failed; continuing at the boot clock (timings will be wrong)\r\n");
+    }
+    if (nsx_timer_init(&g_timer) != NSX_STATUS_SUCCESS) {
+        nsx_printf("Timer init failed\r\n");
+    }
+    g_usb_ok = nsx_usb_init(&g_usb) == NSX_STATUS_SUCCESS;
+    if (!g_usb_ok) {
+        nsx_printf("USB init failed; running without a viewer\r\n");
+    }
+
+    nsx_fb_config_t config;
+    (void)nsx_face_blur_default_config(&config);
+    const nsx_fb_status_t init = nsx_face_blur_init(&config);
+    if (init != NSX_FB_OK) {
+        /* Fail closed: no model means no frames at all, only the status report. */
+        nsx_printf("Face blur init failed: %d\r\n", (int)init);
+    }
+    nsx_face_blur_set_idle(sender_pump);
+
+    bool camera_ok = nsx_face_blur_camera_start() == NSX_FB_OK;
+    nsx_printf(camera_ok ? "Camera ready\r\n" : "Camera init failed; retrying every 10 s\r\n");
+
+    uint32_t last_camera_try = nsx_face_blur_now_us();
+    uint32_t last_status = last_camera_try;
+    uint32_t last_stats = last_camera_try;
+    uint32_t fps_start = last_camera_try;
+    uint32_t fps_frames = 0u;
+
+    while (true) {
+        sender_pump();
+        const uint32_t now = nsx_face_blur_now_us();
+        if (now - last_stats >= STATS_PERIOD_US) {
+            last_stats = now;
+            print_stats();
+        }
+        camera_ok = nsx_face_blur_camera_ready();
+        if (!camera_ok && now - last_camera_try >= CAMERA_RETRY_US) {
+            last_camera_try = now;
+            if (nsx_face_blur_camera_start() == NSX_FB_OK) {
+                nsx_printf("Camera recovered\r\n");
+                continue;
+            }
+            nsx_printf("Camera retry failed\r\n");
+        }
+        if (init != NSX_FB_OK || !camera_ok) {
+            if (now - last_status >= STATUS_PERIOD_US) {
+                last_status = now;
+                offer_status((init != NSX_FB_OK ? WIRE_FLAG_MODEL_FAILED : 0u) |
+                             (!camera_ok ? WIRE_FLAG_CAMERA_DOWN : 0u));
+            }
+            nsx_delay_us(1000u);
+            continue;
+        }
+
+        nsx_fb_frame_t frame;
+        const nsx_fb_status_t status = nsx_face_blur_next(&frame);
+        if (status == NSX_FB_E_CAMERA) {
+            nsx_delay_us(20000u);
+            continue;
+        }
+        if (status != NSX_FB_OK) {
+            continue;
+        }
+        ++fps_frames;
+        const uint32_t t = nsx_face_blur_now_us();
+        if (t - fps_start >= STATUS_PERIOD_US) {
+            g_fps_x100 = (uint16_t)((uint64_t)fps_frames * 100000000u / (t - fps_start));
+            fps_frames = 0u;
+            fps_start = t;
+        }
+        offer_frame(&frame);
+    }
+}
