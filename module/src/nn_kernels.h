@@ -46,6 +46,27 @@ int nn_dwconv3x3_s8_prepare(const nn_dwconv3x3_params_t *p, const int8_t *filter
 int nn_dwconv3x3_s8(const nn_dwconv3x3_params_t *p, const nn_dwconv3x3_weights_t *w,
                     const int8_t *input, int8_t *scratch, int8_t *output);
 
+/* Non-overlapping patch convolution ("patchify" stem): kernel kh x kw with stride kh x kw and
+ * no padding, NHWC int8 input, OHWI int8 filter, per-channel requantization. */
+#define NN_PATCHCONV_MAX_K 512 /* kh * kw * in_c */
+typedef struct {
+    int32_t in_h, in_w, in_c;
+    int32_t kh, kw;
+    int32_t out_h, out_w, out_c;
+    int32_t output_zero_point;
+    int32_t act_min, act_max;
+} nn_patchconv_params_t;
+
+/* Returns 0 when supported: kh * kw * in_c a multiple of 16 and <= NN_PATCHCONV_MAX_K,
+ * out_c a multiple of 4, out_h * kh <= in_h and out_w * kw <= in_w. */
+int nn_patchconv_s8_check(const nn_patchconv_params_t *p);
+
+/* bias[c] must already include the input offset: bias + (-input_zero_point) * sum(filter[c]).
+ * patch_buf: 2 * kh * kw * in_c bytes, 16-byte aligned (fast memory recommended). */
+int nn_patchconv_s8(const nn_patchconv_params_t *p, const int8_t *input, const int8_t *filter,
+                    const int32_t *bias, const int32_t *mult, const int32_t *shift, int8_t *patch_buf,
+                    int8_t *output);
+
 /* Elementwise int8 add of same-shape tensors (TFLite ADD semantics). Each
  * input's offset, left shift and requantization are folded into a 256-entry
  * table; only the sum is requantized. */

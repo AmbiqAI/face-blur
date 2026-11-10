@@ -72,7 +72,9 @@ add_library(nsx_face_blur STATIC
     ${NSX_FB_SRC}/model_runner.cc
     ${NSX_FB_SRC}/weight_stage.cc
     ${NSX_FB_SRC}/fast_dwconv.cc
+    ${NSX_FB_SRC}/fast_conv.cc
     ${NSX_FB_SRC}/nn_kernels.c
+    ${NSX_FB_SRC}/nn_patchconv.c
     ${NSX_FB_SRC}/jpegdec_mve.c
     ${NSX_FB_SRC}/jpeg_scan.c
     ${NSX_FB_SRC}/crc32.c
@@ -90,9 +92,10 @@ set_source_files_properties(${NSX_FB_SRC}/model_blob.S PROPERTIES
 set_source_files_properties(${NSX_FB_JPEGDEC}/JPEGDEC.cpp PROPERTIES
     COMPILE_OPTIONS "-include;${NSX_FB_SRC}/jpegdec_platform.h")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${NSX_FB_MODEL}")
-# GCC's pre-allocation scheduler hoists every load of the depthwise inner loop ahead of its
-# multiplies and then spills vector registers; the post-allocation scheduler alone does not.
-set_source_files_properties(${NSX_FB_SRC}/nn_kernels.c PROPERTIES COMPILE_OPTIONS "-fno-schedule-insns")
+# GCC's pre-allocation scheduler hoists every load of the Helium inner loops ahead of their
+# multiplies and then spills vector registers (measured: depthwise -12 %, stem -3 % without it).
+set_source_files_properties(${NSX_FB_SRC}/nn_kernels.c ${NSX_FB_SRC}/nn_patchconv.c
+    PROPERTIES COMPILE_OPTIONS "-fno-schedule-insns")
 
 target_include_directories(nsx_face_blur
     PUBLIC

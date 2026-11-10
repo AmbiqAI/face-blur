@@ -4,6 +4,7 @@
 #include <new>
 
 #include "weight_stage.h"
+#include "fast_conv.h"
 #include "fast_dwconv.h"
 #include "tensorflow/lite/micro/kernels/conv.h"
 #include "tensorflow/lite/micro/kernels/depthwise_conv.h"
@@ -21,7 +22,11 @@ tflite::MicroMutableOpResolver<kOpCount> &resolver() {
     static tflite::MicroMutableOpResolver<kOpCount> instance;
     static bool initialized = false;
     if (!initialized) {
+#if defined(__ARM_FEATURE_MVE)
+        instance.AddConv2D(Register_FAST_CONV_2D(Register_STAGED(tflite::Register_CONV_2D())));
+#else
         instance.AddConv2D(Register_STAGED(tflite::Register_CONV_2D()));
+#endif
         instance.AddDepthToSpace();
 #if defined(__ARM_FEATURE_MVE)
         instance.AddDepthwiseConv2D(Register_FAST_DEPTHWISE_CONV_2D());
