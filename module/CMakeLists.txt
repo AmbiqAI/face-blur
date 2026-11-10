@@ -17,6 +17,7 @@ elseif(NSX_BOARD MATCHES "^apollo(330mP|510dL)_evb$")
     # NSX_POWER_PERF_HIGH is HP1 (192 MHz) on these parts; the app selects NSX_POWER_PERF_MAX (HP2, PLL, 250 MHz).
     set(NSX_FB_CPU_MHZ 250)
     set(NSX_FB_PERF_MAX 1)
+    set(NSX_FB_DW_TCM_SCRATCH_BYTES 73728)
     set(NSX_FB_CAMERA_BATCH_BYTES 163840)
 elseif(NSX_BOARD MATCHES "^apollo4p(_blue_(kbr|kxr))?_evb$")
     set(NSX_FB_CAMERA_IOM_DEFAULT 0)
@@ -28,6 +29,9 @@ elseif(NSX_BOARD MATCHES "^apollo4p(_blue_(kbr|kxr))?_evb$")
     set(NSX_FB_CAMERA_TCB_SRAM 1)
 else()
     message(FATAL_ERROR "nsx-face-blur has no board-table entry for '${NSX_BOARD}'")
+endif()
+if(NOT DEFINED NSX_FB_DW_TCM_SCRATCH_BYTES)
+    set(NSX_FB_DW_TCM_SCRATCH_BYTES 0)
 endif()
 if(NOT DEFINED NSX_FB_PERF_MAX)
     set(NSX_FB_PERF_MAX 0)
@@ -86,6 +90,9 @@ set_source_files_properties(${NSX_FB_SRC}/model_blob.S PROPERTIES
 set_source_files_properties(${NSX_FB_JPEGDEC}/JPEGDEC.cpp PROPERTIES
     COMPILE_OPTIONS "-include;${NSX_FB_SRC}/jpegdec_platform.h")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${NSX_FB_MODEL}")
+# GCC's pre-allocation scheduler hoists every load of the depthwise inner loop ahead of its
+# multiplies and then spills vector registers; the post-allocation scheduler alone does not.
+set_source_files_properties(${NSX_FB_SRC}/nn_kernels.c PROPERTIES COMPILE_OPTIONS "-fno-schedule-insns")
 
 target_include_directories(nsx_face_blur
     PUBLIC
@@ -104,6 +111,7 @@ target_compile_definitions(nsx_face_blur PRIVATE
     NSX_FB_TCM_ARENA=${NSX_FB_TCM_ARENA}
     CAMERA_BATCH_BYTES=${NSX_FB_CAMERA_BATCH_BYTES}u
     NSX_FB_WEIGHT_POOL_BYTES=${NSX_FB_WEIGHT_POOL_BYTES}u
+    NSX_FB_DW_TCM_SCRATCH_BYTES=${NSX_FB_DW_TCM_SCRATCH_BYTES}u
     NSX_FB_CAMERA_TCB_SRAM=${NSX_FB_CAMERA_TCB_SRAM}
     NSX_FB_MODEL_SIZE=${NSX_FB_MODEL_SIZE}u
     NSX_FB_MODEL_CRC32=${NSX_FB_MODEL_CRC32}u

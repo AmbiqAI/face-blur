@@ -27,6 +27,14 @@ namespace {
 
 constexpr int kKernelSize = 3;
 
+#ifndef NSX_FB_DW_TCM_SCRATCH_BYTES
+#define NSX_FB_DW_TCM_SCRATCH_BYTES 0u
+#endif
+/* Parts whose arena is in shared SRAM: the padded input of layers that fit is built in DTCM
+ * (default .bss) instead of the arena scratch, so the 3x3 window loads hit tightly coupled memory. */
+constexpr size_t kTcmScratchBytes = NSX_FB_DW_TCM_SCRATCH_BYTES;
+int8_t g_tcm_scratch[kTcmScratchBytes != 0u ? kTcmScratchBytes : 16u] __attribute__((aligned(16)));
+
 struct FastDwData {
     void *stock;
     bool fast;
@@ -177,7 +185,9 @@ TfLiteStatus Eval(TfLiteContext *context, TfLiteNode *node) {
         tflite::micro::GetEvalInput(context, node, tflite::kDepthwiseConvInputTensor);
     TfLiteEvalTensor *output =
         tflite::micro::GetEvalOutput(context, node, tflite::kDepthwiseConvOutputTensor);
-    auto *scratch = static_cast<int8_t *>(context->GetScratchBuffer(context, data->scratch_index));
+    auto *scratch = data->scratch_bytes <= kTcmScratchBytes
+                        ? g_tcm_scratch
+                        : static_cast<int8_t *>(context->GetScratchBuffer(context, data->scratch_index));
     TF_LITE_ENSURE(context, input != nullptr && output != nullptr && scratch != nullptr);
     int8_t *out = tflite::micro::GetTensorData<int8_t>(output);
     TF_LITE_ENSURE(context, nn_dwconv3x3_s8(&data->params, &data->weights,
