@@ -7,12 +7,16 @@
 
 namespace {
 
-constexpr size_t kPoolBytes = 48u * 1024u;
+#ifndef NSX_FB_WEIGHT_POOL_BYTES
+#define NSX_FB_WEIGHT_POOL_BYTES (48u * 1024u)
+#endif
+/* 0 disables staging (weights stay in NVM), for parts whose TCM holds the tensor arena instead. */
+constexpr size_t kPoolBytes = NSX_FB_WEIGHT_POOL_BYTES;
 constexpr size_t kAlign = 16u;
 constexpr int kWeightsInput = 1;
 constexpr int kMaxWrapped = 4;
 
-uint8_t g_pool[kPoolBytes] __attribute__((aligned(16)));
+uint8_t g_pool[kPoolBytes != 0u ? kPoolBytes : 1u] __attribute__((aligned(16)));
 size_t g_used = 0u;
 
 struct Wrapped {

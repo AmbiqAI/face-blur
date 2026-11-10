@@ -16,6 +16,10 @@ cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover
   "$SRC/face_seg.c" "$SRC/frame_resample.c" tests/face_pipeline_test.c -lm -o "$OUT/face_pipeline_test"
 "$OUT/face_pipeline_test" tests/fixtures/face_golden.bin
 
+cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -I"$SRC" "$SRC/face_blur.c" \
+  "$SRC/face_seg.c" tests/soft_blend_test.c -lm -o "$OUT/soft_blend_test"
+"$OUT/soft_blend_test"
+
 CRC=$(python3 -c "import zlib; print('0x%08Xu' % zlib.crc32(bytes(range(1, 17))))")
 for f in crc32.c face_blur.c face_seg.c frame_resample.c; do
   cc -c -std=c11 -O1 -fsanitize=undefined -I"$SRC" "$SRC/$f" -o "$OUT/${f%.c}.o"
@@ -38,6 +42,12 @@ c++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=undefin
   -Itests/stubs -I"$UNIT" -Imodule/includes-api \
   "$UNIT/nsx_face_blur.cc" "$UNIT/face_mode.cc" tests/face_blur_api_test.cc \
   "$OUT/crc32.o" "$OUT/face_blur.o" "$OUT/face_seg.o" "$OUT/frame_resample.o" -lm -o "$OUT/face_blur_crc_test"
+c++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=undefined -fno-sanitize-recover=all \
+  -DSOFT_MODEL_TESTS -DNSX_FB_FAULT_INJECT=1 -DNSX_FB_MODEL_SIZE=16u "-DNSX_FB_MODEL_CRC32=$CRC" -DNSXV_CPU_MHZ=250 \
+  -Itests/stubs -I"$UNIT" -Imodule/includes-api \
+  "$UNIT/nsx_face_blur.cc" "$UNIT/face_mode.cc" tests/face_blur_api_test.cc \
+  "$OUT/crc32.o" "$OUT/face_blur.o" "$OUT/face_seg.o" "$OUT/frame_resample.o" -lm -o "$OUT/face_blur_soft_test"
+"$OUT/face_blur_soft_test"
 "$OUT/face_blur_crc_test"
 
 node --test tests/web_parser.test.mjs

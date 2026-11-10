@@ -21,12 +21,21 @@ elseif(NSX_BOARD MATCHES "^apollo4p(_blue_(kbr|kxr))?_evb$")
     set(NSX_FB_TCM_ARENA 1)
     set(NSX_FB_CPU_MHZ 192)
     set(NSX_FB_CAMERA_BATCH_BYTES 131072)
+    # The tensor arena fills TCM: no weight staging, camera DMA commands in SRAM.
+    set(NSX_FB_WEIGHT_POOL_BYTES 0)
+    set(NSX_FB_CAMERA_TCB_SRAM 1)
 else()
     message(FATAL_ERROR "nsx-face-blur has no board-table entry for '${NSX_BOARD}'")
 endif()
+if(NOT DEFINED NSX_FB_WEIGHT_POOL_BYTES)
+    set(NSX_FB_WEIGHT_POOL_BYTES 49152)
+endif()
+if(NOT DEFINED NSX_FB_CAMERA_TCB_SRAM)
+    set(NSX_FB_CAMERA_TCB_SRAM 0)
+endif()
 set(NSX_FB_CAMERA_IOM "${NSX_FB_CAMERA_IOM_DEFAULT}" CACHE STRING "IOM module the Arducam is wired to")
 
-set(NSX_FB_MODEL "${CMAKE_CURRENT_LIST_DIR}/model/face_blur_seg192_int8.tflite")
+set(NSX_FB_MODEL "${CMAKE_CURRENT_LIST_DIR}/model/face_blur_soft256_int8.tflite")
 if(NOT EXISTS "${NSX_FB_MODEL}")
     message(FATAL_ERROR "nsx-face-blur: model not found: ${NSX_FB_MODEL}")
 endif()
@@ -89,6 +98,8 @@ target_compile_definitions(nsx_face_blur PRIVATE
     NSXV_CAMERA_IOM=${NSX_FB_CAMERA_IOM}
     NSX_FB_TCM_ARENA=${NSX_FB_TCM_ARENA}
     CAMERA_BATCH_BYTES=${NSX_FB_CAMERA_BATCH_BYTES}u
+    NSX_FB_WEIGHT_POOL_BYTES=${NSX_FB_WEIGHT_POOL_BYTES}u
+    NSX_FB_CAMERA_TCB_SRAM=${NSX_FB_CAMERA_TCB_SRAM}
     NSX_FB_MODEL_SIZE=${NSX_FB_MODEL_SIZE}u
     NSX_FB_MODEL_CRC32=${NSX_FB_MODEL_CRC32}u
 )

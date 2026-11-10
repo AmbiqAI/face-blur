@@ -35,6 +35,13 @@ int face_seg_q_threshold(float score_thr, float scale, int32_t zero_point, int32
 /* mask[i] = q[i] > q_thr for the [size,size] logits; returns the number of set pixels or an error. */
 int32_t face_seg_mask(const int8_t *q, uint16_t size, int32_t q_thr, uint8_t *mask);
 
+/* Soft models: lut[256] maps an int8 logit (index q + 128) to a blur weight 0..255,
+ * w = clamp((sigmoid((q - zero_point) * scale) - lo) / (hi - lo)) * 255, with 255 at
+ * and above hi (the face core is always fully blurred). 0 <= lo < hi <= 1, scale > 0. */
+int face_seg_weight_lut(float scale, int32_t zero_point, float lo, float hi, uint8_t *lut);
+/* weights[i] = lut[q[i] + 128] for a size x size map; returns the number of nonzero weights. */
+int32_t face_seg_weights(const int8_t *q, uint16_t size, const uint8_t *lut, uint8_t *weights);
+
 /*
  * Structuring element for a disk of dilate_px frame pixels in mask pixels of
  * a W x H frame stretched to S x S: half_width[dy + ry] for dy in [-ry, ry] is

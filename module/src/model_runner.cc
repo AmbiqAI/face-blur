@@ -14,7 +14,7 @@
 
 namespace {
 
-/* face_blur_seg192 uses exactly these three op types. */
+/* face_blur_soft256 (and the older seg192/seg256 segmenters) use exactly these three op types. */
 constexpr int kOpCount = 3;
 
 tflite::MicroMutableOpResolver<kOpCount> &resolver() {

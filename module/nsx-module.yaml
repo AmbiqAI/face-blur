@@ -11,7 +11,7 @@ support:
 
 summary: >-
   Standalone on-device face blurring: Arducam JPEG capture, the 192 px INT8
-  face_blur_seg192 segmenter and a fail-closed mask-shaped Gaussian blur.
+  face_blur_soft256 model (64x64 soft blur weights) and a fail-closed weighted Gaussian blur.
 
 capabilities:
   - face_blur

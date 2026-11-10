@@ -37,6 +37,36 @@ int32_t face_seg_mask(const int8_t *q, uint16_t size, int32_t q_thr, uint8_t *ma
     return count;
 }
 
+int face_seg_weight_lut(float scale, int32_t zero_point, float lo, float hi, uint8_t *lut) {
+    if (lut == NULL || !(scale > 0.0f) || !(lo >= 0.0f) || !(hi > lo) || !(hi <= 1.0f) || zero_point < -128 ||
+        zero_point > 127) {
+        return FACE_SEG_EBAD_ARG;
+    }
+    for (int32_t i = 0; i < 256; ++i) {
+        const float p = 1.0f / (1.0f + expf(-((float)(i - 128 - zero_point)) * scale));
+        float w = (p - lo) / (hi - lo);
+        if (!(w > 0.0f)) {
+            w = 0.0f;
+        }
+        lut[i] = p >= hi || w >= 1.0f ? 255u : (uint8_t)(w * 255.0f + 0.5f);
+    }
+    return 0;
+}
+
+int32_t face_seg_weights(const int8_t *q, uint16_t size, const uint8_t *lut, uint8_t *weights) {
+    if (q == NULL || lut == NULL || weights == NULL || size == 0u || size > FACE_SEG_MAX_SIZE) {
+        return FACE_SEG_EBAD_ARG;
+    }
+    const uint32_t n = (uint32_t)size * size;
+    int32_t count = 0;
+    for (uint32_t i = 0u; i < n; ++i) {
+        const uint8_t w = lut[(int32_t)q[i] + 128];
+        weights[i] = w;
+        count += w != 0u;
+    }
+    return count;
+}
+
 static uint32_t isqrt64(uint64_t v) {
     uint64_t lo = 0u, hi = 1u << 20;
     while (hi * hi <= v) {

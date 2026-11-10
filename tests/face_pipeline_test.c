@@ -332,7 +332,7 @@ static void test_seg(reader_t *r, const uint16_t *frame, uint16_t w, uint16_t h)
                                               sizeof(comp_scratch));
             CHECK(n == (int)nb, "S%u case %u components %d vs %u", S, c, n, nb);
             memcpy(g_work, frame, (size_t)w * h * 2u);
-            const face_blur_gate_t gate = {mask, S, w, h};
+            const face_blur_gate_t gate = {mask, S, w, h, 0u};
             for (int k = 0; k < n && k < (int)nb; ++k) {
                 CHECK(memcmp(&boxes[4 * k], &boxes_exp[4 * k], 8) == 0, "S%u case %u box %d", S, c, k);
                 const face_rect_t fr = face_seg_box_to_frame(&boxes[4 * k], S, 4, w, h);
@@ -481,27 +481,27 @@ static void test_seg_negative(const uint16_t *frame, uint16_t w, uint16_t h) {
     /* gate argument validation */
     const face_rect_t rr = {10, 10, 20, 20};
     memcpy(g_work, frame, (size_t)w * h * 2u);
-    const face_blur_gate_t bad_gate = {NULL, 192, w, h};
+    const face_blur_gate_t bad_gate = {NULL, 192, w, h, 0u};
     CHECK(face_blur_rect_gated(g_work, w, h, &rr, 32, FACE_BLUR_GAUSSIAN, &scratch, &bad_gate) == FACE_BLUR_EBAD_ARG,
           "null gate mask");
-    const face_blur_gate_t big_gate = {mask, 257, w, h};
+    const face_blur_gate_t big_gate = {mask, 257, w, h, 0u};
     CHECK(face_blur_rect_gated(g_work, w, h, &rr, 32, FACE_BLUR_GAUSSIAN, &scratch, &big_gate) == FACE_BLUR_EBAD_ARG,
           "gate mask > 256");
-    const face_blur_gate_t wrong_w = {mask, 192, (uint16_t)(w - 1), h};
+    const face_blur_gate_t wrong_w = {mask, 192, (uint16_t)(w - 1), h, 0u};
     CHECK(face_blur_rect_gated(g_work, w, h, &rr, 32, FACE_BLUR_GAUSSIAN, &scratch, &wrong_w) == FACE_BLUR_EBAD_ARG,
           "gate width mismatch");
-    const face_blur_gate_t wrong_h = {mask, 192, w, (uint16_t)(h - 1)};
+    const face_blur_gate_t wrong_h = {mask, 192, w, (uint16_t)(h - 1), 0u};
     CHECK(face_blur_rect_gated(g_work, w, h, &rr, 32, FACE_BLUR_GAUSSIAN, &scratch, &wrong_h) == FACE_BLUR_EBAD_ARG,
           "gate height mismatch");
     CHECK(memcmp(g_work, frame, (size_t)w * h * 2u) == 0, "rejected gates must not touch the frame");
     /* an all-zero gate writes nothing; a full gate equals the ungated blur */
     memset(mask, 0, sizeof(mask));
-    const face_blur_gate_t zero_gate = {mask, 192, w, h};
+    const face_blur_gate_t zero_gate = {mask, 192, w, h, 0u};
     CHECK(face_blur_rect_gated(g_work, w, h, &rr, 64, FACE_BLUR_GAUSSIAN, &scratch, &zero_gate) == 0 &&
               memcmp(g_work, frame, (size_t)w * h * 2u) == 0,
           "empty gate leaves the frame unchanged");
     memset(mask, 1, sizeof(mask));
-    const face_blur_gate_t full_gate = {mask, 192, w, h};
+    const face_blur_gate_t full_gate = {mask, 192, w, h, 0u};
     static uint16_t ungated[MAX_W * MAX_H];
     memcpy(ungated, frame, (size_t)w * h * 2u);
     CHECK(face_blur_rect(ungated, w, h, &rr, 64, FACE_BLUR_GAUSSIAN, &scratch) == 0, "ungated blur");

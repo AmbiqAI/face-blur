@@ -42,6 +42,13 @@ static uint32_t g_next_seq = 1u;
 static bool g_model_ok = false;
 static nsxv_face_blur_config_t g_config = {};
 static bool g_enabled = false;
+/* Soft models output blur-weight logits on an (S/4) x (S/4) grid instead of S x S face logits. */
+constexpr float kSoftLoRatio = 0.4f; /* weight ramps from hi * kSoftLoRatio up to hi (the face core) */
+static bool g_soft = false;
+static uint16_t g_soft_size = 0u;
+static float g_out_scale = 0.0f;
+static int32_t g_out_zero_point = 0;
+static uint8_t g_soft_lut[256];
 static uint32_t g_dropped = 0u;
 static uint32_t g_fallbacks = 0u;
 static uint32_t g_inference_errors = 0u;
@@ -102,6 +109,18 @@ static bool valid_config(const nsxv_face_blur_config_t &c, char *why, size_t why
     return true;
 }
 
+/* Weight LUT for the current config and model output quantization (soft models only). */
+static bool build_soft_lut() {
+    float hi = g_config.score_threshold;
+    if (g_config.conservative != 0u) {
+        hi *= 0.5f;
+    }
+    if (hi < 0.02f) {
+        hi = 0.02f;
+    }
+    return face_seg_weight_lut(g_out_scale, g_out_zero_point, hi * kSoftLoRatio, hi, g_soft_lut) == 0;
+}
+
 static face_blur_config_t blur_config() {
     face_blur_config_t b;
     b.mode = g_config.blur_mode;
@@ -143,9 +162,10 @@ nsxv_face_blur_config_t face_mode_default_config() {
     c.blur_mode = NSXV_FACE_BLUR_GAUSSIAN;
     c.fallback = NSXV_FACE_FALLBACK_FULL_BLUR;
     c.conservative = 0u;
-    /* Recall-oriented defaults (training/face_seg.py eval sweep on the WIDER-train holdout):
-     * threshold 0.3, mask dilated by 8 px; strength 40 = sigma of the longer side / 6.4. */
-    c.score_threshold = 0.3f;
+    /* face_blur_soft256: blur weight 1 at p >= 0.35, ramping from p = 0.14 (training/face_softseg.py
+     * sweep on WIDER val: fully blurred 0.683, half blurred 0.927 at 9.2 % blurred area). Binary
+     * segmenters read it as the mask threshold. Strength 40 = sigma of the longer side / 6.4. */
+    c.score_threshold = 0.35f;
     c.nms_threshold = 0.4f;
     c.margin_pct = 30u;
     c.strength = 40u;
@@ -160,7 +180,13 @@ bool face_mode_configure(const nsxv_face_blur_config_t &config, char *why, size_
     if (!valid_config(config, why, why_len)) {
         return false;
     }
+    const nsxv_face_blur_config_t previous = g_config;
     g_config = config;
+    if (g_model_ok && g_soft && !build_soft_lut()) {
+        g_config = previous;
+        say(why, why_len, "threshold out of range for this model");
+        return false;
+    }
     g_enabled = config.enable != 0u;
     face_mode_invalidate();
     return true;
@@ -179,10 +205,21 @@ bool face_mode_model_ok(const ModelRunner &runner, char *why, size_t why_len) {
         return false;
     }
     ModelOutput out;
-    if (runner.output_count() != 1u || !runner.output(0u, &out) || out.dtype != NSXV_DTYPE_INT8 ||
-        out.rank != 4u || out.dims[0] != 1u || out.dims[1] != in.width || out.dims[2] != in.width ||
-        out.dims[3] != 1u || !(out.scale > 0.0f)) {
-        say(why, why_len, "face blur needs a face segmenter: one int8 [1,S,S,1] output matching the input");
+    const bool shape_ok = runner.output_count() == 1u && runner.output(0u, &out) && out.dtype == NSXV_DTYPE_INT8 &&
+                          out.rank == 4u && out.dims[0] == 1u && out.dims[3] == 1u && out.dims[1] == out.dims[2] &&
+                          out.scale > 0.0f;
+    const bool binary = shape_ok && out.dims[1] == in.width;
+    const bool soft = shape_ok && out.dims[1] * 4u == in.width && out.dims[1] <= FACE_SEG_MAX_GRID;
+    if (!binary && !soft) {
+        say(why, why_len, "face blur needs a face segmenter: one int8 [1,S,S,1] or [1,S/4,S/4,1] output");
+        return false;
+    }
+    g_soft = soft;
+    g_soft_size = soft ? out.dims[1] : 0u;
+    g_out_scale = out.scale;
+    g_out_zero_point = out.zero_point;
+    if (soft && !build_soft_lut()) {
+        say(why, why_len, "face segmenter output quantization out of range");
         return false;
     }
     int32_t q_thr = 0;
@@ -198,7 +235,56 @@ namespace {
 
 /* Segmenter output -> dilated mask in g_seg_mask + component rectangles. False on a malformed
  * output or a post-processing error (the caller falls back). */
+/* Soft output -> weight map in g_seg_mask + component rectangles grown by one grid cell, the
+ * reach of the bilinear weight sampling. */
+bool soft_regions(ModelRunner &runner, FaceModeResult *result) {
+    ModelOutput out;
+    const uint16_t g = g_soft_size;
+    if (!runner.output(0u, &out) || out.dtype != NSXV_DTYPE_INT8 || out.rank != 4u || out.dims[1] != g ||
+        out.dims[2] != g || out.dims[3] != 1u || out.data == nullptr || g == 0u || g > FACE_SEG_MAX_GRID) {
+        return false;
+    }
+    const int32_t set = face_seg_weights(static_cast<const int8_t *>(out.data), g, g_soft_lut, g_seg_mask);
+    if (set < 0) {
+        return false;
+    }
+    result->face_count = 0u;
+    if (set == 0) {
+        return true;
+    }
+    uint16_t grid_w = 0u;
+    if (face_seg_build_grid(g_seg_mask, g, 1u, g_seg_grid, kSegGridBytes, &grid_w) != 0) {
+        return false;
+    }
+    uint16_t boxes[4u * FACE_MODE_MAX_REGIONS];
+    const int n = face_seg_components(g_seg_grid, grid_w, FACE_MODE_MAX_REGIONS, boxes, g_blur_scratch,
+                                      kBlurScratchBytes);
+    if (n < 0) {
+        return false;
+    }
+    const uint16_t cell_w = static_cast<uint16_t>((kFrameW + g - 1u) / g);
+    const uint16_t cell_h = static_cast<uint16_t>((kFrameH + g - 1u) / g);
+    uint32_t k = 0u;
+    for (int i = 0; i < n; ++i) {
+        face_rect_t r = face_seg_box_to_frame(&boxes[4 * i], g, 1u, kFrameW, kFrameH);
+        r.x1 = static_cast<uint16_t>(r.x1 > cell_w ? r.x1 - cell_w : 0u);
+        r.y1 = static_cast<uint16_t>(r.y1 > cell_h ? r.y1 - cell_h : 0u);
+        r.x2 = static_cast<uint16_t>(r.x2 + cell_w < kFrameW ? r.x2 + cell_w : kFrameW);
+        r.y2 = static_cast<uint16_t>(r.y2 + cell_h < kFrameH ? r.y2 + cell_h : kFrameH);
+        if (r.x2 > r.x1 && r.y2 > r.y1) {
+            result->rects[k] = r;
+            result->scores[k] = 255u;
+            ++k;
+        }
+    }
+    result->face_count = static_cast<uint8_t>(k);
+    return true;
+}
+
 bool mask_regions(ModelRunner &runner, uint16_t size, FaceModeResult *result) {
+    if (g_soft) {
+        return soft_regions(runner, result);
+    }
     ModelOutput out;
     if (!runner.output(0u, &out) || out.dtype != NSXV_DTYPE_INT8 || out.rank != 4u || out.dims[1] != size ||
         out.dims[2] != size || out.dims[3] != 1u || out.data == nullptr || size > FACE_SEG_MAX_SIZE) {
@@ -329,7 +415,8 @@ bool face_mode_process(const uint8_t *jpeg, uint32_t jpeg_bytes, ModelRunner &ru
         if (FAULT(4u)) {
             rc = FACE_BLUR_ESCRATCH;
         } else {
-            const face_blur_gate_t gate = {g_seg_mask, in.width, kFrameW, kFrameH};
+            const face_blur_gate_t gate = {g_seg_mask, g_soft ? g_soft_size : in.width, kFrameW, kFrameH,
+                                           static_cast<uint8_t>(g_soft ? 1u : 0u)};
             for (uint32_t i = 0u; i < result->face_count && rc == 0; ++i) {
                 rc = face_blur_rect_gated(frame, kFrameW, kFrameH, &result->rects[i],
                                           face_blur_sigma_q4(&bcfg, &result->rects[i]),

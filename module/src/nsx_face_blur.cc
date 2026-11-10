@@ -37,8 +37,8 @@ uint32_t g_camera_errors = 0u;
 uint32_t g_consecutive_camera_errors = 0u;
 
 NSX_MEM_SRAM_BSS uint8_t g_jpeg[NSXV_JPEG_MAX_BYTES] __attribute__((aligned(32)));
-/* face_blur_seg192 uses 143.6 KB with the Helium kernels; the margin covers the stock DSP kernels. */
-constexpr uint32_t kArenaBytes = 192u * 1024u;
+/* face_blur_soft256 uses 267 KB with the Helium kernels (196 KB of it the 256x256x3 input). */
+constexpr uint32_t kArenaBytes = 288u * 1024u;
 #if NSX_FB_TCM_ARENA
 /* Default .bss is tightly coupled memory on these parts. */
 uint8_t g_arena[kArenaBytes] __attribute__((aligned(16)));

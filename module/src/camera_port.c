@@ -152,7 +152,11 @@ static void *g_iom_handle;
 /* Command queue for the nonblocking (DMA) FIFO reads. The IOM reads the
  * entries the HAL writes here, so it must not sit behind the D-cache:
  * default .bss is DTCM on this part. */
+#if NSX_FB_CAMERA_TCB_SRAM
+static NSX_MEM_SRAM_BSS uint32_t g_iom_tcb[4096] __attribute__((aligned(16)));
+#else
 static uint32_t g_iom_tcb[4096] __attribute__((aligned(16)));
+#endif
 /* One in-flight DMA batch read: chunks are queued at once, the last one
  * reports completion from the IOM interrupt. */
 static volatile bool g_dma_active;

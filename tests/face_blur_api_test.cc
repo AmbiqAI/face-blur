@@ -31,6 +31,7 @@ ModelStatus g_stub_invoke_status = ModelStatus::kOk;
 int8_t g_stub_output_value = -128;
 int g_stub_output_face = 0;
 uint16_t g_stub_size = 192u;
+uint16_t g_stub_out = 192u; /* output side: g_stub_size (binary) or g_stub_size / 4 (soft) */
 static int8_t g_input[192 * 192 * 3];
 static int8_t g_output[192 * 192];
 
@@ -48,8 +49,9 @@ ModelStatus ModelRunner::invoke() {
     }
     std::memset(g_output, g_stub_output_value, sizeof(g_output));
     if (g_stub_output_face != 0) {
-        for (int y = 70; y < 120; ++y) {
-            std::memset(g_output + y * 192 + 70, 127, 50);
+        const int lo = g_stub_out * 70 / 192, hi = g_stub_out * 120 / 192;
+        for (int y = lo; y < hi; ++y) {
+            std::memset(g_output + y * g_stub_out + lo, 127, static_cast<size_t>(hi - lo));
         }
     }
     return ModelStatus::kOk;
@@ -58,7 +60,8 @@ bool ModelRunner::output(uint32_t index, ModelOutput *out) const {
     if (index != 0u || out == nullptr || !loaded_) {
         return false;
     }
-    *out = {NSXV_DTYPE_INT8, 4u, {1u, g_stub_size, g_stub_size, 1u}, 0.1379f, 53, sizeof(g_output), g_output};
+    *out = {NSXV_DTYPE_INT8, 4u, {1u, g_stub_out, g_stub_out, 1u}, 0.1379f, 53,
+            static_cast<uint32_t>(g_stub_out) * g_stub_out, g_output};
     return true;
 }
 
@@ -310,7 +313,45 @@ static void test_downsample() {
     CHECK(out == (16u << 11));
 }
 
-#ifdef EXPECT_MODEL_CRC_FAILURE
+#if defined(SOFT_MODEL_TESTS)
+int main() {
+    nsx_fb_config_t c;
+    nsx_face_blur_default_config(&c);
+    g_stub_size = 192u;
+    g_stub_out = 40u; /* neither S nor S / 4: refused */
+    CHECK(nsx_face_blur_init(&c) == NSX_FB_E_MODEL);
+    g_stub_out = 48u;
+    CHECK(nsx_face_blur_init(&c) == NSX_FB_OK);
+    nsx_fb_frame_t f;
+
+    g_stub_output_face = 0;
+    CHECK(nsx_face_blur_process(kJpeg, sizeof(kJpeg), &f) == NSX_FB_OK);
+    CHECK(f.regions == 0u);
+    CHECK(frame_is_raw(f));
+    nsx_face_blur_release(&f);
+
+    g_stub_output_face = 1;
+    CHECK(nsx_face_blur_process(kJpeg, sizeof(kJpeg), &f) == NSX_FB_OK);
+    CHECK(f.regions == 1u);
+    uint32_t changed = 0u;
+    for (uint32_t y = 100; y < 140; ++y) {
+        for (uint32_t x = 140; x < 180; ++x) {
+            changed += f.pixels[y * 320 + x] != (((x ^ y) & 4u) != 0u ? kRaw : 0x07E0u);
+        }
+    }
+    CHECK(changed > 1200u);
+    CHECK(f.pixels[0] == 0x07E0u && f.pixels[320 * 240 - 1] == (((319u ^ 239u) & 4u) != 0u ? kRaw : 0x07E0u));
+    nsx_face_blur_release(&f);
+
+    g_stub_invoke_status = ModelStatus::kInvoke;
+    CHECK(nsx_face_blur_process(kJpeg, sizeof(kJpeg), &f) == NSX_FB_OK);
+    CHECK((f.flags & NSX_FB_FLAG_FALLBACK) != 0u);
+    CHECK(!frame_is_raw(f));
+    nsx_face_blur_release(&f);
+    std::puts(g_failures == 0 ? "face_blur_api_test (soft model): ok" : "soft model test failed");
+    return g_failures == 0 ? 0 : 1;
+}
+#elif defined(EXPECT_MODEL_CRC_FAILURE)
 int main() {
     nsx_fb_config_t c;
     nsx_face_blur_default_config(&c);

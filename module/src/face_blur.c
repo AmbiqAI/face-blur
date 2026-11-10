@@ -111,8 +111,37 @@ static int gauss_separable(const void *src_ctx, void *dst_ctx, load_row_fn load,
 static const face_blur_gate_t *s_gate = NULL;
 static uint8_t s_gate_col[FACE_BLUR_GATE_MAX_SIDE];
 static uint8_t s_gate_row[FACE_BLUR_GATE_MAX_SIDE];
+/* Soft gates: second bilinear tap and its Q8 fraction per frame column / row. */
+static uint8_t s_gate_col1[FACE_BLUR_GATE_MAX_SIDE];
+static uint8_t s_gate_row1[FACE_BLUR_GATE_MAX_SIDE];
+static uint8_t s_gate_colf[FACE_BLUR_GATE_MAX_SIDE];
+static uint8_t s_gate_rowf[FACE_BLUR_GATE_MAX_SIDE];
+
+/* Pixel-centre aligned, edge-clamped bilinear taps: src = (i + 0.5) * size / frame - 0.5 in Q8. */
+static void bilinear_taps(uint32_t frame, uint32_t size, uint8_t *i0, uint8_t *i1, uint8_t *frac) {
+    for (uint32_t i = 0u; i < frame; ++i) {
+        int32_t t = (int32_t)(((2u * i + 1u) * size * 128u) / frame) - 128;
+        if (t < 0) {
+            t = 0;
+        }
+        uint32_t a = (uint32_t)t >> 8;
+        uint32_t f = (uint32_t)t & 255u;
+        if (a >= size - 1u) {
+            a = size - 1u;
+            f = 0u;
+        }
+        i0[i] = (uint8_t)a;
+        i1[i] = (uint8_t)(a + 1u < size ? a + 1u : a);
+        frac[i] = (uint8_t)f;
+    }
+}
 
 static void gate_prepare(const face_blur_gate_t *g) {
+    if (g->soft) {
+        bilinear_taps(g->frame_w, g->size, s_gate_col, s_gate_col1, s_gate_colf);
+        bilinear_taps(g->frame_h, g->size, s_gate_row, s_gate_row1, s_gate_rowf);
+        return;
+    }
     for (uint32_t i = 0u; i < g->frame_w; ++i) {
         s_gate_col[i] = (uint8_t)((i * g->size) / g->frame_w);
     }
@@ -121,8 +150,41 @@ static void gate_prepare(const face_blur_gate_t *g) {
     }
 }
 
-static inline int gate_on(uint32_t fx, uint32_t fy) {
-    return s_gate == NULL || s_gate->mask[(uint32_t)s_gate_row[fy] * s_gate->size + s_gate_col[fx]] != 0u;
+/* Write weight of frame pixel (fx, fy): 0 (keep) .. 256 (blurred value exactly). */
+static inline uint32_t gate_weight(uint32_t fx, uint32_t fy) {
+    if (s_gate == NULL) {
+        return 256u;
+    }
+    const uint8_t *m = s_gate->mask;
+    const uint32_t n = s_gate->size;
+    if (!s_gate->soft) {
+        return m[(uint32_t)s_gate_row[fy] * n + s_gate_col[fx]] != 0u ? 256u : 0u;
+    }
+    const uint32_t r0 = (uint32_t)s_gate_row[fy] * n, r1 = (uint32_t)s_gate_row1[fy] * n;
+    const uint32_t c0 = s_gate_col[fx], c1 = s_gate_col1[fx];
+    const uint32_t ax = s_gate_colf[fx], ay = s_gate_rowf[fy];
+    const uint32_t top = m[r0 + c0] * (256u - ax) + m[r0 + c1] * ax;
+    const uint32_t bot = m[r1 + c0] * (256u - ax) + m[r1 + c1] * ax;
+    const uint32_t w = (top * (256u - ay) + bot * ay + 32768u) >> 16;
+    return w + (w >> 7);
+}
+
+/* Stores the blurred triplet c into *dst with weight w (0..256). */
+static inline void gate_store(uint16_t *dst, const uint8_t *c, uint32_t w) {
+    if (w == 0u) {
+        return;
+    }
+    if (w >= 256u) {
+        *dst = pack(c);
+        return;
+    }
+    uint8_t o[CHANNELS];
+    uint8_t m[CHANNELS];
+    unpack(*dst, o);
+    for (uint32_t ch = 0u; ch < CHANNELS; ++ch) {
+        m[ch] = (uint8_t)((c[ch] * w + o[ch] * (256u - w) + 128u) >> 8);
+    }
+    *dst = pack(m);
 }
 
 /* Frame rectangle accessors (RGB565 <-> channel triplets). */
@@ -147,9 +209,7 @@ static void store_rect_row(void *vctx, int y, const uint8_t *src) {
     const int w = ctx->rect.x2 - ctx->rect.x1;
     const uint32_t fy = (uint32_t)ctx->rect.y1 + (uint32_t)y;
     for (int x = 0; x < w; ++x) {
-        if (gate_on((uint32_t)ctx->rect.x1 + (uint32_t)x, fy)) {
-            p[x] = pack(src + x * 3);
-        }
+        gate_store(&p[x], src + x * 3, gate_weight((uint32_t)ctx->rect.x1 + (uint32_t)x, fy));
     }
 }
 
@@ -308,9 +368,7 @@ static int blur_pyramid(uint16_t *frame, uint16_t width, const face_rect_t *rect
                 const int32_t bot = r1[x0 * 3 + (int)ch] * (256 - fx) + r1[x1 * 3 + (int)ch] * fx;
                 c[ch] = (uint8_t)((top * (256 - fy) + bot * fy + 32768) >> 16);
             }
-            if (gate_on((uint32_t)rect->x1 + (uint32_t)x, (uint32_t)rect->y1 + (uint32_t)y)) {
-                out[x] = pack(c);
-            }
+            gate_store(&out[x], c, gate_weight((uint32_t)rect->x1 + (uint32_t)x, (uint32_t)rect->y1 + (uint32_t)y));
         }
     }
     return 0;
@@ -342,13 +400,10 @@ static int pixelate(uint16_t *frame, uint16_t width, const face_rect_t *rect, ui
             const uint32_t n = (uint32_t)(y1 - y0) * (uint32_t)(x1 - x0);
             const uint8_t c[CHANNELS] = {(uint8_t)((sum[0] + n / 2u) / n), (uint8_t)((sum[1] + n / 2u) / n),
                                          (uint8_t)((sum[2] + n / 2u) / n)};
-            const uint16_t v = pack(c);
             for (int y = y0; y < y1; ++y) {
                 uint16_t *p = frame + (uint32_t)(rect->y1 + y) * width + rect->x1;
                 for (int x = x0; x < x1; ++x) {
-                    if (gate_on((uint32_t)rect->x1 + (uint32_t)x, (uint32_t)rect->y1 + (uint32_t)y)) {
-                        p[x] = v;
-                    }
+                    gate_store(&p[x], c, gate_weight((uint32_t)rect->x1 + (uint32_t)x, (uint32_t)rect->y1 + (uint32_t)y));
                 }
             }
         }
@@ -391,12 +446,28 @@ int face_blur_rect(uint16_t *frame, uint16_t width, uint16_t height, const face_
     }
 }
 
+static int gate_valid(const face_blur_gate_t *gate, uint16_t width, uint16_t height) {
+    return gate->mask != NULL && gate->size != 0u && gate->size <= 256u && gate->frame_w == width &&
+           gate->frame_h == height && width <= FACE_BLUR_GATE_MAX_SIDE && height <= FACE_BLUR_GATE_MAX_SIDE;
+}
+
+int face_blur_gate_sample(const face_blur_gate_t *gate, uint16_t fx, uint16_t fy) {
+    if (gate == NULL || !gate_valid(gate, gate->frame_w, gate->frame_h) || fx >= gate->frame_w ||
+        fy >= gate->frame_h) {
+        return -1;
+    }
+    gate_prepare(gate);
+    s_gate = gate;
+    const int w = (int)gate_weight(fx, fy);
+    s_gate = NULL;
+    return w;
+}
+
 int face_blur_rect_gated(uint16_t *frame, uint16_t width, uint16_t height, const face_rect_t *rect,
                          uint16_t sigma_q4, face_blur_mode_t mode, const face_blur_scratch_t *scratch,
                          const face_blur_gate_t *gate) {
     if (gate != NULL) {
-        if (gate->mask == NULL || gate->size == 0u || gate->size > 256u || gate->frame_w != width ||
-            gate->frame_h != height || width > FACE_BLUR_GATE_MAX_SIDE || height > FACE_BLUR_GATE_MAX_SIDE) {
+        if (!gate_valid(gate, width, height)) {
             return FACE_BLUR_EBAD_ARG;
         }
         gate_prepare(gate);

@@ -1,8 +1,9 @@
 /**
  * @file nsx_face_blur.h
- * @brief Standalone on-device face blurring (face_blur_seg192, 192 px INT8 segmenter).
+ * @brief Standalone on-device face blurring (face_blur_soft256: 256 px INT8 model, soft blur weights).
  *
- * Camera JPEG -> 320x240 RGB565 -> face mask -> blur inside the mask. Only
+ * Camera JPEG -> 320x240 RGB565 -> 64x64 blur-weight map -> each pixel mixed between blurred and
+ * original by its weight (1 on the face, fading out over a margin proportional to the face). Only
  * sanitized frames are ever reachable through this API. A model or blur failure
  * ends in a whole-frame blur (or a drop, by configuration), never a raw frame.
  *
@@ -31,8 +32,8 @@ typedef enum {
 } nsx_fb_status_t;
 
 typedef struct {
-    float score_threshold;   /* (0, 1); default 0.3 */
-    uint8_t dilate_px;       /* mask growth in frame pixels, 0..64; default 8 */
+    float score_threshold;   /* (0, 1): probability at which the weight reaches 1; default 0.35 */
+    uint8_t dilate_px;       /* binary segmenters only: mask growth in frame pixels, 0..64; default 8 */
     uint8_t strength;        /* sigma = longer side of region * strength / 256, > 0; default 40 */
     bool drop_on_failure;    /* true: drop on failure; false: blur the whole frame (default) */
 } nsx_fb_config_t;

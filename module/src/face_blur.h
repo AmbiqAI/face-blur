@@ -71,17 +71,25 @@ int face_blur_rect(uint16_t *frame, uint16_t width, uint16_t height, const face_
 #define FACE_BLUR_GATE_MAX_SIDE 512u
 
 /*
- * Optional write mask for a blur: frame pixel (fx, fy) of a frame_w x
- * frame_h frame is written only when mask[my * size + mx] is set, with
- * mx = fx * size / frame_w and my = fy * size / frame_h (floor). Used to
- * follow a segmentation mask; size <= 256.
+ * Optional write mask for a blur over a size x size grid (size <= 256) laid over
+ * the frame_w x frame_h frame.
+ * soft == 0: frame pixel (fx, fy) is written only when mask[my * size + mx] is
+ *   set, with mx = fx * size / frame_w and my = fy * size / frame_h (floor).
+ * soft != 0: mask holds blur weights 0..255, sampled bilinearly at pixel centres
+ *   (edge clamped); the pixel becomes blur * w + original * (1 - w), and 255 writes
+ *   the blurred value exactly.
  */
 typedef struct {
     const uint8_t *mask;
     uint16_t size;
     uint16_t frame_w;
     uint16_t frame_h;
+    uint8_t soft;
 } face_blur_gate_t;
+
+/* The write weight (0 keep .. 256 blurred value) the gate gives frame pixel (fx, fy); -1 on a bad
+ * argument. Same sampling as face_blur_rect_gated(); for tests and diagnostics. */
+int face_blur_gate_sample(const face_blur_gate_t *gate, uint16_t fx, uint16_t fy);
 
 /* face_blur_rect() writing only the pixels the gate selects (gate NULL = all). */
 int face_blur_rect_gated(uint16_t *frame, uint16_t width, uint16_t height, const face_rect_t *rect,
