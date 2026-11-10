@@ -10,6 +10,7 @@
 #define NSX_FB_FAULT_INJECT 0
 #endif
 #include "face_seg.h"
+#include "fast_conv.h"
 #include "frame_resample.h"
 #include "nsx_mem.h"
 
@@ -49,11 +50,21 @@ static uint16_t g_soft_size = 0u;
 static float g_out_scale = 0.0f;
 static int32_t g_out_zero_point = 0;
 static uint8_t g_soft_lut[256];
+/* Input fusion: the model's first layer (a fast patch convolution) reads its patches straight from
+ * the frame, so the S x S x 3 input tensor is never written. */
+static bool g_fuse_ok = false;
+static frame_input_map_t g_input_map;
 static uint32_t g_dropped = 0u;
 static uint32_t g_fallbacks = 0u;
 static uint32_t g_inference_errors = 0u;
 
 }  // namespace
+
+/* Debug over SWD: 1 = after every fused inference, fill the input normally, run again and count
+ * frames whose model output differs. */
+extern "C" volatile uint32_t g_fb_fuse_verify = 0u;
+extern "C" volatile uint32_t g_fb_fuse_checked = 0u;
+extern "C" volatile uint32_t g_fb_fuse_mismatch = 0u;
 
 #if NSX_FB_FAULT_INJECT
 /* Fault injection for the privacy tests (test builds only):
@@ -216,6 +227,7 @@ bool face_mode_model_ok(const ModelRunner &runner, char *why, size_t why_len) {
     }
     g_soft = soft;
     g_soft_size = soft ? out.dims[1] : 0u;
+    g_fuse_ok = in.channels == 3u && runner.input_feeds_only_first_conv();
     g_out_scale = out.scale;
     g_out_zero_point = out.zero_point;
     if (soft && !build_soft_lut()) {
@@ -353,6 +365,19 @@ int pick_slot() {
     return slot;
 }
 
+int gather_input_patch(void *ctx, int32_t oy, int32_t ox, int32_t kh, int32_t kw, int8_t *dst) {
+    if (oy < 0 || ox < 0 || kh <= 0 || kw <= 0) {
+        return -1;
+    }
+    return frame_input_patch_i8(static_cast<const frame_input_map_t *>(ctx), static_cast<uint32_t>(oy),
+                                static_cast<uint32_t>(ox), static_cast<uint32_t>(kh), static_cast<uint32_t>(kw), dst);
+}
+
+bool fill_input(const uint16_t *frame, const ModelInput &in, const int8_t *lut) {
+    return frame_to_input_i8(frame, kFrameW, kFrameH, in.width, in.channels, lut, static_cast<int8_t *>(in.data),
+                             in.bytes) == 0;
+}
+
 }  // namespace
 
 bool face_mode_process(const uint8_t *jpeg, uint32_t jpeg_bytes, ModelRunner &runner,
@@ -387,10 +412,12 @@ bool face_mode_process(const uint8_t *jpeg, uint32_t jpeg_bytes, ModelRunner &ru
     mark = cycles();
     const ModelInput &in = runner.input();
     int8_t lut[256];
-    const bool prepared = g_model_ok && runner.loaded() && preprocess_build_lut_i8(in, normalization, lut) &&
-                          in.width == in.height &&
-                          frame_to_input_i8(frame, kFrameW, kFrameH, in.width, in.channels, lut,
-                                            static_cast<int8_t *>(in.data), in.bytes) == 0;
+    const bool lut_ok = g_model_ok && runner.loaded() && preprocess_build_lut_i8(in, normalization, lut) &&
+                        in.width == in.height;
+    const bool fused = lut_ok && g_fuse_ok && !FAULT(16u) &&
+                       frame_input_map_init(&g_input_map, frame, kFrameW, kFrameH, in.width, lut) == 0 &&
+                       fast_conv_bind_input(in.data, gather_input_patch, &g_input_map);
+    const bool prepared = fused || (lut_ok && fill_input(frame, in, lut));
     t.preprocess_us = nsxv_cycles_to_us(cycles() - mark);
 
     bool ok = false;
@@ -399,6 +426,25 @@ bool face_mode_process(const uint8_t *jpeg, uint32_t jpeg_bytes, ModelRunner &ru
     }
     if (prepared && !FAULT(2u)) {
         ok = invoke(&t.inference_us);
+    }
+    if (fused && !fast_conv_unbind_input()) {
+        /* The patches were not taken from the frame: the model read an unfilled input tensor. Fill
+         * it, run again, and stop fusing for this model. */
+        g_fuse_ok = false;
+        ok = ok && fill_input(frame, in, lut) && invoke(&t.inference_us);
+    } else if (fused && ok && g_fb_fuse_verify != 0u) {
+        ModelOutput o;
+        static int8_t fused_out[4096];
+        if (runner.output(0u, &o) && o.bytes <= sizeof(fused_out)) {
+            std::memcpy(fused_out, o.data, o.bytes);
+            uint32_t unused_us = 0u;
+            if (fill_input(frame, in, lut) && invoke(&unused_us) && runner.output(0u, &o)) {
+                g_fb_fuse_checked = g_fb_fuse_checked + 1u;
+                if (std::memcmp(fused_out, o.data, o.bytes) != 0) {
+                    g_fb_fuse_mismatch = g_fb_fuse_mismatch + 1u;
+                }
+            }
+        }
     }
     mark = cycles();
     if (ok) {

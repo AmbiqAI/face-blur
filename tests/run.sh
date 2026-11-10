@@ -20,6 +20,10 @@ cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover
   "$SRC/face_seg.c" tests/soft_blend_test.c -lm -o "$OUT/soft_blend_test"
 "$OUT/soft_blend_test"
 
+cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -I"$SRC" \
+  "$SRC/frame_resample.c" tests/frame_patch_test.c -o "$OUT/frame_patch_test"
+"$OUT/frame_patch_test"
+
 CRC=$(python3 -c "import zlib; print('0x%08Xu' % zlib.crc32(bytes(range(1, 17))))")
 for f in crc32.c face_blur.c face_seg.c frame_resample.c; do
   cc -c -std=c11 -O1 -fsanitize=undefined -I"$SRC" "$SRC/$f" -o "$OUT/${f%.c}.o"
@@ -29,7 +33,7 @@ UNIT="$OUT/unit"
 rm -rf "$UNIT"
 mkdir -p "$UNIT"
 cp "$SRC"/*.h "$SRC/nsx_face_blur.cc" "$SRC/face_mode.cc" "$UNIT/"
-rm "$UNIT/model_runner.h"
+rm "$UNIT/model_runner.h" "$UNIT/fast_conv.h"
 c++ -std=c++17 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all \
   -DNSX_FB_FAULT_INJECT=1 -DNSX_FB_MODEL_SIZE=16u "-DNSX_FB_MODEL_CRC32=$CRC" -DNSXV_CPU_MHZ=250 \
   -Itests/stubs -I"$UNIT" -Imodule/includes-api \

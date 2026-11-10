@@ -32,6 +32,8 @@ extern ModelStatus g_stub_invoke_status;
 extern int8_t g_stub_output_value;
 extern int g_stub_output_face; /* nonzero: a high-score square in the mask centre */
 extern uint16_t g_stub_size;
+extern bool g_stub_feeds_first_conv;
+extern int g_stub_invokes;
 
 class ModelRunner {
 public:
@@ -46,6 +48,7 @@ public:
     uint32_t arena_used() const { return 1234u; }
     bool arena_is_primary() const { return true; }
     const char *last_error() const { return "stub"; }
+    bool input_feeds_only_first_conv() const { return g_stub_feeds_first_conv; }
 
 private:
     bool loaded_ = false;

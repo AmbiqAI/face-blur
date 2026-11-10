@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "camera_port.h"
+#include "fast_conv.h"
 #include "am_mcu_apollo.h"
 #include "model_runner.h"
 #include "nsx_face_blur.h"
@@ -31,7 +32,31 @@ ModelStatus g_stub_invoke_status = ModelStatus::kOk;
 int8_t g_stub_output_value = -128;
 int g_stub_output_face = 0;
 uint16_t g_stub_size = 192u;
-uint16_t g_stub_out = 192u; /* output side: g_stub_size (binary) or g_stub_size / 4 (soft) */
+uint16_t g_stub_out = 192u;
+bool g_stub_feeds_first_conv = false;
+int g_stub_invokes = 0;
+
+/* fast_conv binding stub: "used" says whether the fused layer took its patches from the frame. */
+static int g_binds = 0;
+static bool g_stub_patch_used = true;
+static FastConvGather g_bound_gather = nullptr;
+static void *g_bound_ctx = nullptr;
+bool fast_conv_bind_input(const void *input, FastConvGather gather, void *ctx) {
+    CHECK(input != nullptr && gather != nullptr && ctx != nullptr);
+    ++g_binds;
+    g_bound_gather = gather;
+    g_bound_ctx = ctx;
+    return true;
+}
+bool fast_conv_unbind_input() {
+    if (g_stub_patch_used && g_bound_gather != nullptr) {
+        int8_t patch[8 * 8 * 3];
+        CHECK(g_bound_gather(g_bound_ctx, 0, 0, 8, 8, patch) == 0);
+        CHECK(g_bound_gather(g_bound_ctx, -1, 0, 8, 8, patch) != 0);
+    }
+    g_bound_gather = nullptr;
+    return g_stub_patch_used;
+} /* output side: g_stub_size (binary) or g_stub_size / 4 (soft) */
 static int8_t g_input[192 * 192 * 3];
 static int8_t g_output[192 * 192];
 
@@ -44,6 +69,7 @@ ModelStatus ModelRunner::load(const uint8_t *, size_t) {
     return ModelStatus::kOk;
 }
 ModelStatus ModelRunner::invoke() {
+    ++g_stub_invokes;
     if (g_stub_invoke_status != ModelStatus::kOk) {
         return g_stub_invoke_status;
     }
@@ -313,6 +339,32 @@ static void test_downsample() {
     CHECK(out == (16u << 11));
 }
 
+/* Runs last in the binary-model main: fusion was enabled at init (g_stub_feeds_first_conv). */
+static void test_input_fusion() {
+    nsx_fb_frame_t f;
+    int binds = g_binds, invokes = g_stub_invokes;
+    g_stub_patch_used = true;
+    CHECK(nsx_face_blur_process(kJpeg, sizeof(kJpeg), &f) == NSX_FB_OK);
+    CHECK(g_binds == binds + 1 && g_stub_invokes == invokes + 1);
+    nsx_face_blur_release(&f);
+    /* The fused layer did not take the frame: the input is filled and the model runs again. */
+    binds = g_binds;
+    invokes = g_stub_invokes;
+    g_stub_patch_used = false;
+    g_stub_output_face = 1;
+    CHECK(nsx_face_blur_process(kJpeg, sizeof(kJpeg), &f) == NSX_FB_OK);
+    CHECK(g_binds == binds + 1 && g_stub_invokes == invokes + 2);
+    CHECK(f.regions == 1u && (f.flags & NSX_FB_FLAG_FALLBACK) == 0u);
+    nsx_face_blur_release(&f);
+    /* ... and fusion stays off for this model. */
+    binds = g_binds;
+    invokes = g_stub_invokes;
+    CHECK(nsx_face_blur_process(kJpeg, sizeof(kJpeg), &f) == NSX_FB_OK);
+    CHECK(g_binds == binds && g_stub_invokes == invokes + 1);
+    nsx_face_blur_release(&f);
+    g_stub_output_face = 0;
+}
+
 #if defined(SOFT_MODEL_TESTS)
 int main() {
     nsx_fb_config_t c;
@@ -367,6 +419,7 @@ int main() {
     test_before_init();
     test_bad_config();
     test_model_load_failure_stays_closed();
+    g_stub_feeds_first_conv = true;
     init_ok();
     test_arguments();
     test_no_face_passes_scene_through();
@@ -378,6 +431,7 @@ int main() {
     test_both_slots_held();
     test_camera_failures();
     test_downsample();
+    test_input_fusion();
     if (g_failures != 0) {
         std::fprintf(stderr, "%d failures\n", g_failures);
         return 1;

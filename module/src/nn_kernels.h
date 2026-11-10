@@ -63,9 +63,12 @@ int nn_patchconv_s8_check(const nn_patchconv_params_t *p);
 
 /* bias[c] must already include the input offset: bias + (-input_zero_point) * sum(filter[c]).
  * patch_buf: 2 * kh * kw * in_c bytes, 16-byte aligned (fast memory recommended). */
+/* With gather != NULL the patch at output (oy, ox) is produced by gather(ctx, oy, ox, kh, kw, dst) instead of
+ * being read from input (which may then be NULL); a nonzero return aborts with -1. */
+typedef int (*nn_patch_gather_fn)(void *ctx, int32_t oy, int32_t ox, int32_t kh, int32_t kw, int8_t *dst);
 int nn_patchconv_s8(const nn_patchconv_params_t *p, const int8_t *input, const int8_t *filter,
                     const int32_t *bias, const int32_t *mult, const int32_t *shift, int8_t *patch_buf,
-                    int8_t *output);
+                    int8_t *output, nn_patch_gather_fn gather, void *gather_ctx);
 
 /* Elementwise int8 add of same-shape tensors (TFLite ADD semantics). Each
  * input's offset, left shift and requantization are folded into a 256-entry

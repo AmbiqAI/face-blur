@@ -8,6 +8,7 @@
 #include "fast_dwconv.h"
 #include "tensorflow/lite/micro/kernels/conv.h"
 #include "tensorflow/lite/micro/kernels/depthwise_conv.h"
+#include "tensorflow/lite/micro/flatbuffer_utils.h"
 #include "tensorflow/lite/micro/micro_interpreter.h"
 #include "tensorflow/lite/micro/micro_mutable_op_resolver.h"
 #include "tensorflow/lite/micro/system_setup.h"
@@ -52,7 +53,7 @@ bool to_dtype(TfLiteType type, nsxv_dtype_t *out) {
 
 ModelRunner::ModelRunner(uint8_t *arena, size_t arena_bytes, uint8_t *fallback_arena,
                          size_t fallback_arena_bytes, tflite::MicroProfilerInterface *hook)
-    : arena_(arena), arena_bytes_(arena_bytes), fallback_arena_(fallback_arena),
+    : model_(nullptr), arena_(arena), arena_bytes_(arena_bytes), fallback_arena_(fallback_arena),
       fallback_arena_bytes_(fallback_arena_bytes), active_arena_(arena), hook_(hook),
       interpreter_(nullptr),
       input_{}, outputs_{}, output_count_(0u), arena_used_(0u), last_error_{} {
@@ -65,6 +66,7 @@ void ModelRunner::unload() {
         static_cast<tflite::MicroInterpreter *>(interpreter_)->~MicroInterpreter();
         interpreter_ = nullptr;
     }
+    model_ = nullptr;
     input_ = ModelInput{};
     output_count_ = 0u;
     arena_used_ = 0u;
@@ -85,6 +87,7 @@ ModelStatus ModelRunner::load(const uint8_t *model_bytes, size_t model_size) {
     if (model == nullptr || model->version() != TFLITE_SCHEMA_VERSION) {
         return ModelStatus::kSchema;
     }
+    model_ = model;
     /* Try the primary (DTCM) arena first, then the fallback. Left over from
      * a previous model, an arena could alias stale persistent allocations;
      * TFLM expects a clean buffer. */
@@ -192,6 +195,40 @@ bool ModelRunner::describe_outputs() {
     }
     output_count_ = static_cast<uint32_t>(count);
     return true;
+}
+
+bool ModelRunner::input_feeds_only_first_conv() const {
+    if (interpreter_ == nullptr || model_ == nullptr) {
+        return false;
+    }
+    const auto *model = static_cast<const tflite::Model *>(model_);
+    if (model->subgraphs() == nullptr || model->subgraphs()->size() != 1u || model->operator_codes() == nullptr) {
+        return false;
+    }
+    const tflite::SubGraph *sg = model->subgraphs()->Get(0);
+    if (sg->inputs() == nullptr || sg->inputs()->size() != 1u || sg->operators() == nullptr ||
+        sg->operators()->size() == 0u) {
+        return false;
+    }
+    const int32_t input = sg->inputs()->Get(0);
+    for (uint32_t i = 0u; i < sg->operators()->size(); ++i) {
+        const tflite::Operator *op = sg->operators()->Get(i);
+        if (op->inputs() == nullptr) {
+            continue;
+        }
+        for (uint32_t j = 0u; j < op->inputs()->size(); ++j) {
+            if (op->inputs()->Get(j) == input && (i != 0u || j != 0u)) {
+                return false;
+            }
+        }
+    }
+    const tflite::Operator *first = sg->operators()->Get(0);
+    if (first->inputs() == nullptr || first->inputs()->size() == 0u || first->inputs()->Get(0) != input ||
+        first->opcode_index() >= model->operator_codes()->size()) {
+        return false;
+    }
+    return tflite::micro::GetBuiltinCode(model->operator_codes()->Get(first->opcode_index())) ==
+           tflite::BuiltinOperator_CONV_2D;
 }
 
 ModelStatus ModelRunner::invoke() {

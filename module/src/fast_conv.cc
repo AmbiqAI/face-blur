@@ -33,6 +33,10 @@ struct FastConvData {
 };
 
 TFLMRegistration g_stock;
+const void *g_bound_input = nullptr;
+FastConvGather g_bound_gather = nullptr;
+void *g_bound_ctx = nullptr;
+bool g_bound_used = false;
 /* Two gathered patches, in DTCM (default .bss). */
 int8_t g_patch_buf[2 * NN_PATCHCONV_MAX_K] __attribute__((aligned(16)));
 
@@ -143,10 +147,17 @@ TfLiteStatus Eval(TfLiteContext *context, TfLiteNode *node) {
     TfLiteEvalTensor *output = tflite::micro::GetEvalOutput(context, node, tflite::kConvOutputTensor);
     TF_LITE_ENSURE(context, input != nullptr && filter != nullptr && output != nullptr);
     int8_t *out = tflite::micro::GetTensorData<int8_t>(output);
-    TF_LITE_ENSURE(context, nn_patchconv_s8(&data->params, tflite::micro::GetTensorData<int8_t>(input),
+    const int8_t *in = tflite::micro::GetTensorData<int8_t>(input);
+    const bool fused = g_bound_gather != nullptr && in == g_bound_input;
+    TF_LITE_ENSURE(context, nn_patchconv_s8(&data->params, fused ? nullptr : in,
                                             tflite::micro::GetTensorData<int8_t>(filter), data->bias, data->mult,
-                                            data->shift, g_patch_buf, out) == 0);
-    if (g_fast_conv_check != 0u) {
+                                            data->shift, g_patch_buf, out, fused ? g_bound_gather : nullptr,
+                                            g_bound_ctx) == 0);
+    if (fused) {
+        g_bound_used = true;
+    }
+    /* The stock comparison needs the real input tensor, which a fused layer never wrote. */
+    if (g_fast_conv_check != 0u && !fused) {
         /* Rerun the stock kernel into the same output and compare checksums of the two results
          * (no spare buffer the size of the output is available here). */
         const size_t bytes = static_cast<size_t>(data->params.out_h) * data->params.out_w * data->params.out_c;
@@ -166,6 +177,26 @@ TfLiteStatus Eval(TfLiteContext *context, TfLiteNode *node) {
 
 }  // namespace
 
+bool fast_conv_bind_input(const void *input, FastConvGather gather, void *ctx) {
+    if (input == nullptr || gather == nullptr || g_fast_conv_layers == 0u) {
+        return false;
+    }
+    g_bound_input = input;
+    g_bound_gather = gather;
+    g_bound_ctx = ctx;
+    g_bound_used = false;
+    return true;
+}
+
+bool fast_conv_unbind_input() {
+    const bool used = g_bound_used;
+    g_bound_input = nullptr;
+    g_bound_gather = nullptr;
+    g_bound_ctx = nullptr;
+    g_bound_used = false;
+    return used;
+}
+
 TFLMRegistration Register_FAST_CONV_2D(TFLMRegistration stock) {
     g_stock = stock;
     TFLMRegistration registration = stock;
@@ -174,4 +205,9 @@ TFLMRegistration Register_FAST_CONV_2D(TFLMRegistration stock) {
     registration.invoke = Eval;
     return registration;
 }
+#else
+#include "fast_conv.h"
+
+bool fast_conv_bind_input(const void *, FastConvGather, void *) { return false; }
+bool fast_conv_unbind_input() { return false; }
 #endif /* __ARM_FEATURE_MVE */

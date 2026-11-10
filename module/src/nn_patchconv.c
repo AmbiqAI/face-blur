@@ -72,8 +72,8 @@ static inline __attribute__((always_inline)) void patch4(const int8_t *restrict 
 
 int nn_patchconv_s8(const nn_patchconv_params_t *p, const int8_t *input, const int8_t *filter,
                     const int32_t *bias, const int32_t *mult, const int32_t *shift, int8_t *patch_buf,
-                    int8_t *output) {
-    if (nn_patchconv_s8_check(p) != 0 || input == NULL || filter == NULL || bias == NULL || mult == NULL ||
+                    int8_t *output, nn_patch_gather_fn gather, void *gather_ctx) {
+    if (nn_patchconv_s8_check(p) != 0 || (input == NULL && gather == NULL) || filter == NULL || bias == NULL || mult == NULL ||
         shift == NULL || patch_buf == NULL || output == NULL || (((uintptr_t)patch_buf) & 15u) != 0u) {
         return -1;
     }
@@ -88,9 +88,16 @@ int nn_patchconv_s8(const nn_patchconv_params_t *p, const int8_t *input, const i
         int8_t *out = output + (size_t)oy * p->out_w * oc;
         for (int32_t ox = 0; ox < p->out_w; ox += 2, out += 2 * oc) {
             const int32_t pairs = ox + 1 < p->out_w ? 2 : 1;
-            gather_patch(p, input, oy, ox, xa);
-            if (pairs == 2) {
-                gather_patch(p, input, oy, ox + 1, xb);
+            if (gather != NULL) {
+                if (gather(gather_ctx, oy, ox, p->kh, p->kw, xa) != 0 ||
+                    (pairs == 2 && gather(gather_ctx, oy, ox + 1, p->kh, p->kw, xb) != 0)) {
+                    return -1;
+                }
+            } else {
+                gather_patch(p, input, oy, ox, xa);
+                if (pairs == 2) {
+                    gather_patch(p, input, oy, ox + 1, xb);
+                }
             }
             for (int32_t c = 0; c < oc; c += 4) {
                 int32_t acc[8] = {bias[c], bias[c + 1], bias[c + 2], bias[c + 3],

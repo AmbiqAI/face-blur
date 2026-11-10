@@ -67,11 +67,14 @@ public:
     uint32_t arena_used() const { return arena_used_; }
     bool arena_is_primary() const { return active_arena_ == arena_; }
     const char *last_error() const { return last_error_; }
+    /* The model input is read by exactly one operator, the first, and it is a CONV_2D. */
+    bool input_feeds_only_first_conv() const;
 
 private:
     bool describe_input();
     bool describe_outputs();
 
+    const void *model_;
     uint8_t *arena_;
     size_t arena_bytes_;
     uint8_t *fallback_arena_;

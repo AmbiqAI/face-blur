@@ -1,5 +1,9 @@
 #include "frame_resample.h"
 
+#if defined(__ARM_FEATURE_MVE)
+#include <arm_mve.h>
+#endif
+
 #include <stddef.h>
 
 const uint8_t frame_expand5[32] = {
@@ -53,6 +57,73 @@ int frame_to_input_i8(const uint16_t *frame, uint16_t frame_w, uint16_t frame_h,
                 const uint32_t y = (77u * rgb[0] + 150u * rgb[1] + 29u * rgb[2] + 128u) >> 8;
                 out[o++] = lut[y];
             }
+        }
+    }
+    return 0;
+}
+
+int frame_input_map_init(frame_input_map_t *m, const uint16_t *frame, uint16_t frame_w, uint16_t frame_h,
+                         uint16_t size, const int8_t *lut) {
+    if (m == NULL || frame == NULL || lut == NULL || frame_w == 0u || frame_h == 0u || size == 0u ||
+        size > FRAME_INPUT_MAX_SIZE) {
+        return -1;
+    }
+    m->frame = frame;
+    m->frame_w = frame_w;
+    m->frame_h = frame_h;
+    m->size = size;
+    for (uint32_t ox = 0u; ox < size; ++ox) {
+        m->col[ox] = (uint16_t)((ox * frame_w) / size);
+    }
+    for (uint32_t v = 0u; v < 32u; ++v) {
+        m->lut_r[v] = lut[frame_expand5[v]];
+        m->lut_b[v] = lut[frame_expand5[v]];
+    }
+    for (uint32_t v = 0u; v < 64u; ++v) {
+        m->lut_g[v] = lut[frame_expand6[v]];
+    }
+    return 0;
+}
+
+int frame_input_patch_i8(const frame_input_map_t *m, uint32_t py, uint32_t px, uint32_t kh, uint32_t kw,
+                         int8_t *dst) {
+    if (m == NULL || m->frame == NULL || dst == NULL || kh == 0u || kw == 0u || (py + 1u) * kh > m->size ||
+        (px + 1u) * kw > m->size) {
+        return -1;
+    }
+    const uint16_t *col = m->col + px * kw;
+#if defined(__ARM_FEATURE_MVE)
+    if (kw == 8u) {
+        /* One patch row: gather the 8 source pixels, look the three channels up in the composed
+         * tables and scatter them interleaved (R, G, B per pixel). Same values as the loop below. */
+        static const uint16_t kOffR[8] = {0u, 3u, 6u, 9u, 12u, 15u, 18u, 21u};
+        const uint16x8_t cols = vldrhq_u16(col);
+        const uint16x8_t off_r = vldrhq_u16(kOffR);
+        const uint16x8_t off_g = vaddq_n_u16(off_r, 1u);
+        const uint16x8_t off_b = vaddq_n_u16(off_r, 2u);
+        for (uint32_t r = 0u; r < kh; ++r, dst += 24) {
+            const uint32_t oy = py * kh + r;
+            const uint16_t *row = m->frame + ((oy * m->frame_h) / m->size) * m->frame_w;
+            const uint16x8_t p = vldrhq_gather_shifted_offset_u16(row, cols);
+            const uint16x8_t ri = vshrq_n_u16(p, 11);
+            const uint16x8_t gi = vandq_u16(vshrq_n_u16(p, 5), vdupq_n_u16(0x3Fu));
+            const uint16x8_t bi = vandq_u16(p, vdupq_n_u16(0x1Fu));
+            vstrbq_scatter_offset_s16(dst, off_r, vldrbq_gather_offset_s16(m->lut_r, ri));
+            vstrbq_scatter_offset_s16(dst, off_g, vldrbq_gather_offset_s16(m->lut_g, gi));
+            vstrbq_scatter_offset_s16(dst, off_b, vldrbq_gather_offset_s16(m->lut_b, bi));
+        }
+        return 0;
+    }
+#endif
+    for (uint32_t r = 0u; r < kh; ++r) {
+        const uint32_t oy = py * kh + r;
+        const uint16_t *row = m->frame + ((oy * m->frame_h) / m->size) * m->frame_w;
+        for (uint32_t x = 0u; x < kw; ++x) {
+            const uint16_t p = row[col[x]];
+            dst[0] = m->lut_r[(p >> 11) & 0x1Fu];
+            dst[1] = m->lut_g[(p >> 5) & 0x3Fu];
+            dst[2] = m->lut_b[p & 0x1Fu];
+            dst += 3;
         }
     }
     return 0;
