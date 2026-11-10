@@ -24,6 +24,25 @@
 extern "C" const uint8_t nsxv_embedded_model[];
 extern "C" const uint8_t nsxv_embedded_model_end[];
 
+/* Profiling, read over SWD by tools/profile.py: running sums since boot (difference two reads). */
+constexpr uint32_t kProfileOps = 32u;
+struct FbProfile {
+    uint32_t frames;
+    uint32_t op_count;          /* ops in the last invoke */
+    uint64_t capture_wait_us;   /* waiting for the camera's next frame */
+    uint64_t transfer_us;       /* last frame: SPI wire time of its camera batch (DMA, overlaps other work) */
+    uint64_t decode_us;         /* JPEG -> 320x240 RGB565 */
+    uint64_t preprocess_us;     /* frame -> model input */
+    uint64_t inference_us;      /* invoke, including the op-boundary hook */
+    uint64_t postprocess_us;    /* weights / mask, grid, components */
+    uint64_t blur_us;
+    uint64_t process_us;        /* decode through blur */
+    uint64_t hook_cycles;       /* op-boundary hook (camera service + caller idle) inside invokes */
+    uint64_t op_cycles[kProfileOps];
+};
+extern "C" volatile FbProfile g_fb_profile;
+volatile FbProfile g_fb_profile = {};
+
 namespace {
 
 constexpr uint32_t kCameraFailuresBeforeRecover = 3u;
@@ -61,14 +80,31 @@ void idle_only() {
     }
 }
 
+uint32_t cycles();
+
 class OpBoundaryHook : public tflite::MicroProfilerInterface {
 public:
     uint32_t BeginEvent(const char *tag) override {
         (void)tag;
+        const uint32_t entered = cycles();
         service();
+        op_start_ = cycles();
+        g_fb_profile.hook_cycles = g_fb_profile.hook_cycles + (op_start_ - entered);
         return 0u;
     }
-    void EndEvent(uint32_t handle) override { (void)handle; }
+    void EndEvent(uint32_t handle) override {
+        (void)handle;
+        if (op_index_ < kProfileOps) {
+            g_fb_profile.op_cycles[op_index_] = g_fb_profile.op_cycles[op_index_] + (cycles() - op_start_);
+        }
+        ++op_index_;
+    }
+    void begin_invoke() { op_index_ = 0u; }
+    uint32_t ops() const { return op_index_; }
+
+private:
+    uint32_t op_index_ = 0u;
+    uint32_t op_start_ = 0u;
 };
 OpBoundaryHook g_hook;
 
@@ -90,8 +126,10 @@ uint32_t cycles() {
 }
 
 bool invoke_model(uint32_t *inference_us) {
+    g_hook.begin_invoke();
     const uint32_t start = cycles();
     const bool ok = g_runner.invoke() == ModelStatus::kOk;
+    g_fb_profile.op_count = g_hook.ops();
     if (inference_us != nullptr) {
         *inference_us = nsxv_cycles_to_us(cycles() - start);
     }
@@ -199,6 +237,14 @@ extern "C" nsx_fb_status_t nsx_face_blur_process(const uint8_t *jpeg, uint32_t j
     out->total_us = nsxv_cycles_to_us(cycles() - start);
     out->slot_ = slot;
     ++g_frames;
+    volatile FbProfile &p = g_fb_profile;
+    p.decode_us = p.decode_us + result.timings.decode_us;
+    p.preprocess_us = p.preprocess_us + result.timings.preprocess_us;
+    p.inference_us = p.inference_us + result.timings.inference_us;
+    p.postprocess_us = p.postprocess_us + result.timings.postprocess_us;
+    p.blur_us = p.blur_us + result.timings.blur_us;
+    p.process_us = p.process_us + out->total_us;
+    p.frames = p.frames + 1u;
     return NSX_FB_OK;
 }
 
@@ -228,7 +274,12 @@ extern "C" nsx_fb_status_t nsx_face_blur_next(nsx_fb_frame_t *out) {
         return NSX_FB_E_CAMERA;
     }
     g_consecutive_camera_errors = 0u;
-    return nsx_face_blur_process(g_jpeg, bytes, out);
+    const nsx_fb_status_t rc = nsx_face_blur_process(g_jpeg, bytes, out);
+    if (rc == NSX_FB_OK) {
+        g_fb_profile.capture_wait_us = g_fb_profile.capture_wait_us + capture_us;
+        g_fb_profile.transfer_us = transfer_us;
+    }
+    return rc;
 }
 
 extern "C" nsx_fb_status_t nsx_face_blur_release(nsx_fb_frame_t *frame) {

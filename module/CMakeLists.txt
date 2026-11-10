@@ -14,7 +14,9 @@ if(NSX_BOARD MATCHES "^apollo510b?_evb$")
 elseif(NSX_BOARD MATCHES "^apollo(330mP|510dL)_evb$")
     set(NSX_FB_CAMERA_IOM_DEFAULT 0)
     set(NSX_FB_TCM_ARENA 0)
+    # NSX_POWER_PERF_HIGH is HP1 (192 MHz) on these parts; the app selects NSX_POWER_PERF_MAX (HP2, PLL, 250 MHz).
     set(NSX_FB_CPU_MHZ 250)
+    set(NSX_FB_PERF_MAX 1)
     set(NSX_FB_CAMERA_BATCH_BYTES 163840)
 elseif(NSX_BOARD MATCHES "^apollo4p(_blue_(kbr|kxr))?_evb$")
     set(NSX_FB_CAMERA_IOM_DEFAULT 0)
@@ -26,6 +28,9 @@ elseif(NSX_BOARD MATCHES "^apollo4p(_blue_(kbr|kxr))?_evb$")
     set(NSX_FB_CAMERA_TCB_SRAM 1)
 else()
     message(FATAL_ERROR "nsx-face-blur has no board-table entry for '${NSX_BOARD}'")
+endif()
+if(NOT DEFINED NSX_FB_PERF_MAX)
+    set(NSX_FB_PERF_MAX 0)
 endif()
 if(NOT DEFINED NSX_FB_WEIGHT_POOL_BYTES)
     set(NSX_FB_WEIGHT_POOL_BYTES 49152)
@@ -103,5 +108,7 @@ target_compile_definitions(nsx_face_blur PRIVATE
     NSX_FB_MODEL_SIZE=${NSX_FB_MODEL_SIZE}u
     NSX_FB_MODEL_CRC32=${NSX_FB_MODEL_CRC32}u
 )
+# The performance mode the board table's NSX_FB_CPU_MHZ assumes; the app must select it.
+target_compile_definitions(nsx_face_blur PUBLIC NSX_FB_PERF_MAX=${NSX_FB_PERF_MAX} NSX_FB_CPU_MHZ=${NSX_FB_CPU_MHZ})
 target_link_libraries(nsx_face_blur PUBLIC nsx::core nsx::soc_hal nsx::helia_rt nsx::cmsis_nn)
 install(TARGETS nsx_face_blur EXPORT nsxTargets)

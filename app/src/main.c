@@ -92,6 +92,27 @@ static nsx_timer_config_t g_timer = {
     .enableInterrupt = false,
 };
 
+/* Profiling, read over SWD by tools/profile.py: running sums of DWT cycles since boot. */
+typedef struct {
+    uint32_t loops;          /* frames returned by nsx_face_blur_next */
+    uint32_t offered;        /* of those, handed to the sender */
+    uint64_t loop_cycles;    /* one main-loop iteration that produced a frame */
+    uint64_t next_cycles;    /* nsx_face_blur_next: capture + sanitize */
+    uint64_t downsample_cycles;
+    uint64_t crc_cycles;
+    uint64_t pump_cycles;    /* all sender_pump calls (most run inside the module's idle hooks) */
+    uint64_t pump_calls;
+} app_profile_t;
+volatile app_profile_t g_app_profile;
+
+static uint32_t cycles(void) {
+    if ((DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk) == 0u) {
+        CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+        DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+    }
+    return DWT->CYCCNT;
+}
+
 static sender_t g_tx;
 static bool g_usb_ok;
 static uint32_t g_sequence;
@@ -111,7 +132,16 @@ static void sender_finish(bool ok) {
 }
 
 /* Writes what the USB FIFO takes now, without waiting; a stalled host aborts the frame. */
+static void sender_pump_once(void);
+
 static void sender_pump(void) {
+    const uint32_t start = cycles();
+    sender_pump_once();
+    g_app_profile.pump_cycles = g_app_profile.pump_cycles + (cycles() - start);
+    g_app_profile.pump_calls = g_app_profile.pump_calls + 1u;
+}
+
+static void sender_pump_once(void) {
     if (!g_tx.active || g_tx.in_pump) {
         return;
     }
@@ -162,13 +192,16 @@ static void sender_begin(const uint8_t *body, uint32_t body_len, uint16_t width,
         .height = height,
         .sequence = g_sequence++,
         .payload_bytes = body_len,
-        .payload_crc32 = body_len != 0u ? nsx_face_blur_crc32(body, body_len) : 0u,
+        .payload_crc32 = 0u,
         .fps_x100 = g_fps_x100,
         .regions = regions,
         .flags = flags,
         .inference_us = inference_us,
         .total_us = total_us,
     };
+    const uint32_t crc_start = cycles();
+    g_tx.header.payload_crc32 = body_len != 0u ? nsx_face_blur_crc32(body, body_len) : 0u;
+    g_app_profile.crc_cycles = g_app_profile.crc_cycles + (cycles() - crc_start);
     g_tx.head_off = 0u;
     g_tx.body = body;
     g_tx.body_len = body_len;
@@ -183,10 +216,13 @@ static void offer_frame(nsx_fb_frame_t *frame) {
         (void)nsx_face_blur_release(frame);
         return;
     }
+    g_app_profile.offered = g_app_profile.offered + 1u;
     const uint8_t flags = (frame->flags & NSX_FB_FLAG_FALLBACK) != 0u ? WIRE_FLAG_FALLBACK : 0u;
 #if NSX_FB_USB_HALF_RES
+    const uint32_t ds_start = cycles();
     const nsx_fb_status_t status = nsx_face_blur_downsample_half(frame->pixels, frame->width, frame->height, g_half,
                                                                  HALF_W * HALF_H);
+    g_app_profile.downsample_cycles = g_app_profile.downsample_cycles + (cycles() - ds_start);
     const uint8_t regions = frame->regions;
     const uint32_t inference_us = frame->inference_us;
     const uint32_t total_us = frame->total_us;
@@ -228,8 +264,9 @@ int main(void) {
     nsx_itm_printf_enable();
 
     if (nsx_power_configure(&nsx_power_all_on) != NSX_STATUS_SUCCESS ||
-        nsx_power_set_performance_mode(NSX_POWER_PERF_HIGH) != NSX_STATUS_SUCCESS) {
-        nsx_printf("Power setup failed; continuing at the boot clock (timings will be wrong)\r\n");
+        nsx_power_set_performance_mode(NSX_FB_PERF_MAX ? NSX_POWER_PERF_MAX : NSX_POWER_PERF_HIGH) != NSX_STATUS_SUCCESS) {
+        nsx_printf("Power setup failed; continuing at the boot clock (timings assume %u MHz)\r\n",
+                   (unsigned)NSX_FB_CPU_MHZ);
     }
     if (nsx_timer_init(&g_timer) != NSX_STATUS_SUCCESS) {
         nsx_printf("Timer init failed\r\n");
@@ -284,7 +321,9 @@ int main(void) {
         }
 
         nsx_fb_frame_t frame;
+        const uint32_t loop_start = cycles();
         const nsx_fb_status_t status = nsx_face_blur_next(&frame);
+        const uint32_t next_cycles = cycles() - loop_start;
         if (status == NSX_FB_E_CAMERA) {
             nsx_delay_us(20000u);
             continue;
@@ -300,5 +339,8 @@ int main(void) {
             fps_start = t;
         }
         offer_frame(&frame);
+        g_app_profile.next_cycles = g_app_profile.next_cycles + next_cycles;
+        g_app_profile.loop_cycles = g_app_profile.loop_cycles + (cycles() - loop_start);
+        g_app_profile.loops = g_app_profile.loops + 1u;
     }
 }
