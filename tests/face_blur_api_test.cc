@@ -372,7 +372,10 @@ int main() {
     g_stub_size = 192u;
     g_stub_out = 40u; /* neither S nor S / 4: refused */
     CHECK(nsx_face_blur_init(&c) == NSX_FB_E_MODEL);
-    g_stub_out = 48u;
+#ifndef SOFT_DIV
+#define SOFT_DIV 4
+#endif
+    g_stub_out = 192u / SOFT_DIV;
     CHECK(nsx_face_blur_init(&c) == NSX_FB_OK);
     nsx_fb_frame_t f;
 

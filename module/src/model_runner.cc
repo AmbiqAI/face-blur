@@ -16,8 +16,9 @@
 
 namespace {
 
-/* face_blur_soft256 (and the older seg192/seg256 segmenters) use exactly these three op types. */
-constexpr int kOpCount = 3;
+/* face_blur_soft256 (and the older seg192/seg256 segmenters) use CONV_2D, DEPTHWISE_CONV_2D and
+ * DEPTH_TO_SPACE; the v2 soft model adds one CONCATENATION (decoder skip connection). */
+constexpr int kOpCount = 4;
 
 tflite::MicroMutableOpResolver<kOpCount> &resolver() {
     static tflite::MicroMutableOpResolver<kOpCount> instance;
@@ -29,6 +30,7 @@ tflite::MicroMutableOpResolver<kOpCount> &resolver() {
         instance.AddConv2D(Register_STAGED(tflite::Register_CONV_2D()));
 #endif
         instance.AddDepthToSpace();
+        instance.AddConcatenation();
 #if defined(__ARM_FEATURE_MVE)
         instance.AddDepthwiseConv2D(Register_FAST_DEPTHWISE_CONV_2D());
 #else

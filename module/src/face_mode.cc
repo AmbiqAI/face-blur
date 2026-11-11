@@ -220,9 +220,10 @@ bool face_mode_model_ok(const ModelRunner &runner, char *why, size_t why_len) {
                           out.rank == 4u && out.dims[0] == 1u && out.dims[3] == 1u && out.dims[1] == out.dims[2] &&
                           out.scale > 0.0f;
     const bool binary = shape_ok && out.dims[1] == in.width;
-    const bool soft = shape_ok && out.dims[1] * 4u == in.width && out.dims[1] <= FACE_SEG_MAX_GRID;
+    const bool soft = shape_ok && (out.dims[1] * 4u == in.width || out.dims[1] * 2u == in.width) &&
+                      out.dims[1] <= FACE_SEG_MAX_SIZE;
     if (!binary && !soft) {
-        say(why, why_len, "face blur needs a face segmenter: one int8 [1,S,S,1] or [1,S/4,S/4,1] output");
+        say(why, why_len, "face blur needs a face segmenter: one int8 [1,S,S,1], [1,S/2,S/2,1] or [1,S/4,S/4,1] output");
         return false;
     }
     g_soft = soft;
@@ -253,7 +254,7 @@ bool soft_regions(ModelRunner &runner, FaceModeResult *result) {
     ModelOutput out;
     const uint16_t g = g_soft_size;
     if (!runner.output(0u, &out) || out.dtype != NSXV_DTYPE_INT8 || out.rank != 4u || out.dims[1] != g ||
-        out.dims[2] != g || out.dims[3] != 1u || out.data == nullptr || g == 0u || g > FACE_SEG_MAX_GRID) {
+        out.dims[2] != g || out.dims[3] != 1u || out.data == nullptr || g == 0u || g > FACE_SEG_MAX_SIZE) {
         return false;
     }
     const int32_t set = face_seg_weights(static_cast<const int8_t *>(out.data), g, g_soft_lut, g_seg_mask);
@@ -264,8 +265,10 @@ bool soft_regions(ModelRunner &runner, FaceModeResult *result) {
     if (set == 0) {
         return true;
     }
+    /* Components on cells of `cell` weights so the grid stays within FACE_SEG_MAX_GRID. */
+    const uint16_t cell = static_cast<uint16_t>((g + FACE_SEG_MAX_GRID - 1u) / FACE_SEG_MAX_GRID);
     uint16_t grid_w = 0u;
-    if (face_seg_build_grid(g_seg_mask, g, 1u, g_seg_grid, kSegGridBytes, &grid_w) != 0) {
+    if (face_seg_build_grid(g_seg_mask, g, cell, g_seg_grid, kSegGridBytes, &grid_w) != 0) {
         return false;
     }
     uint16_t boxes[4u * FACE_MODE_MAX_REGIONS];
@@ -278,7 +281,7 @@ bool soft_regions(ModelRunner &runner, FaceModeResult *result) {
     const uint16_t cell_h = static_cast<uint16_t>((kFrameH + g - 1u) / g);
     uint32_t k = 0u;
     for (int i = 0; i < n; ++i) {
-        face_rect_t r = face_seg_box_to_frame(&boxes[4 * i], g, 1u, kFrameW, kFrameH);
+        face_rect_t r = face_seg_box_to_frame(&boxes[4 * i], g, cell, kFrameW, kFrameH);
         r.x1 = static_cast<uint16_t>(r.x1 > cell_w ? r.x1 - cell_w : 0u);
         r.y1 = static_cast<uint16_t>(r.y1 > cell_h ? r.y1 - cell_h : 0u);
         r.x2 = static_cast<uint16_t>(r.x2 + cell_w < kFrameW ? r.x2 + cell_w : kFrameW);

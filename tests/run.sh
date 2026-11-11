@@ -51,6 +51,11 @@ c++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=undefin
   -Itests/stubs -I"$UNIT" -Imodule/includes-api \
   "$UNIT/nsx_face_blur.cc" "$UNIT/face_mode.cc" tests/face_blur_api_test.cc \
   "$OUT/crc32.o" "$OUT/face_blur.o" "$OUT/face_seg.o" "$OUT/frame_resample.o" -lm -o "$OUT/face_blur_soft_test"
+c++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=undefined -fno-sanitize-recover=all \
+  -DSOFT_MODEL_TESTS -DSOFT_DIV=2 -DNSX_FB_FAULT_INJECT=1 -DNSX_FB_MODEL_SIZE=16u "-DNSX_FB_MODEL_CRC32=$CRC" -DNSXV_CPU_MHZ=250 \
+  -Itests/stubs -I"$UNIT" -Imodule/includes-api \
+  "$UNIT/nsx_face_blur.cc" "$UNIT/face_mode.cc" tests/face_blur_api_test.cc \
+  "$OUT/crc32.o" "$OUT/face_blur.o" "$OUT/face_seg.o" "$OUT/frame_resample.o" -lm -o "$OUT/face_blur_soft2_test"
 "$OUT/face_blur_soft_test"
 "$OUT/face_blur_crc_test"
 
