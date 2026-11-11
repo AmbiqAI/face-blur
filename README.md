@@ -3,21 +3,25 @@
 Standalone on-device face blurring for Ambiq boards, as one NSX module plus a small app and viewer. It has no model
 selector or web page: the app boots straight into capture, segmentation and blur, and only sanitized frames leave it.
 
-Model: `face_blur_soft256_int8.tflite` (220 KB, 25.6 M MACs, 256 px INT8, width 1.0). It outputs a 64x64 blur weight
+Model: `face_blur_soft256_v2_int8.tflite` (334 KB, 37.9 M MACs, 256 px INT8). It outputs a 128x128 blur weight
 map: 1 on the face, fading out over a margin proportional to the face size. The firmware mixes blurred and original
-pixels by that weight. Measured on WIDER val (320x240 frames, faces >= 24 px) at the default threshold 0.35:
+pixels by that weight. It was trained on face-parsing masks from a CelebAMask-HQ model (non-commercial research licence,
+so the model inherits that restriction).
 
-| | seg256 (previous) | soft256 |
+WIDER val, 320x240 frames, faces >= 24 px, default threshold 0.35, scored against those face masks:
+
+| | v1 (soft256) | v2 |
 |---|---|---|
-| At least half of the face blurred | 0.831 | 0.927 |
-| Whole face blurred | 0.675 | 0.683 |
-| Whole face blurred, faces >= 38 px | 0.691 | 0.774 |
-| Hard faces (heavy blur or occlusion) | 0.554 | 0.772 |
-| Tiny faces (10-24 px) | 0.594 | 0.763 |
-| Blurred share of the frame | 7.6 % | 9.2 % |
+| Whole face blurred | 0.670 | 0.785 |
+| At least half of the face blurred | 0.928 | 0.939 |
+| Whole face blurred, faces >= 38 px | 0.721 | 0.836 |
+| Hard faces (heavy blur or occlusion) | 0.778 | 0.788 |
+| Tiny faces (10-24 px) | 0.766 | 0.870 |
+| Blurred share of the frame | 9.2 % | 8.9 % |
 
-A lower `score_threshold` blurs more: at 0.25 the whole face is blurred for 0.761 of faces, at 11 % blurred area.
-A face the model misses still stays sharp. Training: `face_softseg.py` in the faceBlur training tree.
+Against the older landmark-hull / ellipse outlines, which include more forehead, v2 scores 0.686 whole-face (v1 0.683).
+A lower `score_threshold` blurs more. A face the model misses still stays sharp. Apollo330P at 250 MHz: 78.9 ms
+inference, 10.6 fps end to end. Training: `face_softseg.py` in the faceBlur training tree.
 
 | Path | What |
 |---|---|
@@ -34,10 +38,9 @@ A face the model misses still stays sharp. Training: `face_softseg.py` in the fa
 | `apollo330mP_evb` | M55 Helium | Full speed, 160x120 | 0 | Tested on hardware |
 | `apollo510_evb`, `apollo510b_evb` | M55 Helium | High speed, 320x240 | 5 | Builds |
 | `apollo510dL_evb` | M55 Helium | Full speed, 160x120 | 0 | Builds |
-| `apollo4p_evb` | M4 + DSP | High speed, 320x240 | 0 | Builds, not run (no weight staging: the arena fills TCM) |
 
 Add a board in the table at the top of `module/CMakeLists.txt`. Apollo2/3 lack USB and enough SRAM; Apollo4 Lite and
-Apollo5B have no `nsx-usb` support.
+Apollo5B have no `nsx-usb` support; Apollo4 Plus cannot hold the v2 model's 320 KB arena.
 
 ## Wiring (Arducam Mega)
 

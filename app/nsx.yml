@@ -8,7 +8,6 @@ targets:
     - apollo510_evb
     - apollo510b_evb
     - apollo510dL_evb
-    - apollo4p_evb
 toolchain: arm-none-eabi-gcc
 channel: stable
 modules:

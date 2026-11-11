@@ -437,7 +437,7 @@ bool face_mode_process(const uint8_t *jpeg, uint32_t jpeg_bytes, ModelRunner &ru
         ok = ok && fill_input(frame, in, lut) && invoke(&t.inference_us);
     } else if (fused && ok && g_fb_fuse_verify != 0u) {
         ModelOutput o;
-        static int8_t fused_out[4096];
+        static NSX_MEM_SRAM_BSS int8_t fused_out[128u * 128u];
         if (runner.output(0u, &o) && o.bytes <= sizeof(fused_out)) {
             std::memcpy(fused_out, o.data, o.bytes);
             uint32_t unused_us = 0u;
