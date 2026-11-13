@@ -61,6 +61,10 @@ typedef struct {
      * plus the end of the last one, so the encoder can copy unchanged MCUs. NULL = not recorded. */
     uint32_t *mcu_bits;
     uint32_t mcu_capacity; /* entries; needs MCUs + 1 */
+    /* Optional: the decoder also writes the model input (the layout of jpeg_dct_to_input_i8 with an
+     * identity lut, i.e. coefficients clamped to int8) as it goes. NULL = not written. */
+    int8_t *input;
+    uint32_t input_len;
 } jpeg_dct_planes_t;
 
 typedef struct {
@@ -71,8 +75,11 @@ typedef struct {
     uint8_t vals[256];
 } jpeg_dct_hdec_t;
 
+/* AC lookahead entries for the next 10 bits: how many bits to consume and what they decode to. */
+#define JPEG_DCT_FAST_BITS 10u
 typedef struct {
     jpeg_dct_hdec_t dc[2], ac[2];
+    uint32_t ac_fast[2][1u << JPEG_DCT_FAST_BITS];
 } jpeg_dct_decoder_t;
 
 typedef struct {

@@ -286,8 +286,49 @@ static inline int32_t extend(uint32_t v, uint32_t s) {
     return (s != 0u && v < (1u << (s - 1u))) ? (int32_t)v - (int32_t)(1u << s) + 1 : (int32_t)v;
 }
 
+/* AC lookahead entry: bits 0-4 bits to consume, 5-7 kind, 8-11 zero run, 12-15 size, 16-31 value. */
+enum { FAST_SLOW = 0, FAST_COEF = 1, FAST_EOB = 2, FAST_ZRL = 3, FAST_SYMBOL = 4 };
+#define FAST_ENTRY(len, kind, run, size, value)                                                         \
+    ((uint32_t)(len) | ((uint32_t)(kind) << 5) | ((uint32_t)(run) << 8) | ((uint32_t)(size) << 12) | \
+     ((uint32_t)(uint16_t)(int16_t)(value) << 16))
+
+/* Codes up to JPEG_DCT_FAST_BITS long decode in one lookup; when the value bits fit too, so does the
+ * coefficient. Longer codes and invalid symbols stay FAST_SLOW and take the canonical path. */
+static void build_ac_fast(const jpeg_dct_huff_spec_t *spec, uint32_t *fast) {
+    const uint32_t nb = JPEG_DCT_FAST_BITS;
+    memset(fast, 0, (1u << nb) * sizeof(uint32_t));
+    uint32_t code = 0u, k = 0u;
+    for (uint32_t l = 1u; l <= 16u; ++l) {
+        for (uint32_t i = 0u; i < spec->bits[l]; ++i, ++k, ++code) {
+            if (l > nb || code >= (1u << l)) {
+                continue;
+            }
+            const uint32_t sym = spec->vals[k];
+            const uint32_t run = sym >> 4, size = sym & 15u;
+            const uint32_t base = code << (nb - l), span = 1u << (nb - l);
+            for (uint32_t j = 0u; j < span; ++j) {
+                uint32_t e = FAST_ENTRY(0, FAST_SLOW, 0, 0, 0);
+                if (sym == 0x00u) {
+                    e = FAST_ENTRY(l, FAST_EOB, 0, 0, 0);
+                } else if (sym == 0xF0u) {
+                    e = FAST_ENTRY(l, FAST_ZRL, 0, 0, 0);
+                } else if (size != 0u && size <= 10u) {
+                    if (l + size <= nb) {
+                        const uint32_t vbits = (j >> (nb - l - size)) & ((1u << size) - 1u);
+                        e = FAST_ENTRY(l + size, FAST_COEF, run, size, extend(vbits, size));
+                    } else {
+                        e = FAST_ENTRY(l, FAST_SYMBOL, run, size, 0);
+                    }
+                }
+                fast[base + j] = e;
+            }
+        }
+        code <<= 1;
+    }
+}
+
 static jpeg_dct_status_t decode_block(bitreader_t *b, const jpeg_dct_hdec_t *hdc, const jpeg_dct_hdec_t *hac,
-                                      int32_t *pred, int16_t *blk) {
+                                      const uint32_t *fast, int32_t *pred, int16_t *blk) {
     memset(blk, 0, 64u * sizeof(int16_t));
     const int32_t s = br_huff(b, hdc);
     if (s < 0 || s > 11) {
@@ -299,6 +340,38 @@ static jpeg_dct_status_t decode_block(bitreader_t *b, const jpeg_dct_hdec_t *hdc
     }
     blk[0] = (int16_t)*pred;
     for (uint32_t k = 1u; k < 64u;) {
+        if (b->bits < 16) {
+            br_fill(b);
+        }
+        const uint32_t e = fast[b->acc >> (32u - JPEG_DCT_FAST_BITS)];
+        const uint32_t kind = (e >> 5) & 7u;
+        if (kind != FAST_SLOW) {
+            const uint32_t len = e & 31u;
+            b->acc <<= len;
+            b->bits -= (int32_t)len;
+            if (kind == FAST_EOB) {
+                break;
+            }
+            if (kind == FAST_ZRL) {
+                k += 16u;
+                if (k > 64u) {
+                    return JPEG_DCT_ERR_HUFFMAN;
+                }
+                continue;
+            }
+            k += (e >> 8) & 15u;
+            if (k > 63u) {
+                return JPEG_DCT_ERR_HUFFMAN;
+            }
+            if (kind == FAST_COEF) {
+                blk[kZigzag[k]] = (int16_t)(e >> 16);
+            } else {
+                const uint32_t sz = (e >> 12) & 15u;
+                blk[kZigzag[k]] = (int16_t)extend(br_get(b, sz), sz);
+            }
+            ++k;
+            continue;
+        }
         const int32_t rs = br_huff(b, hac);
         if (rs < 0) {
             return JPEG_DCT_ERR_HUFFMAN;
@@ -325,6 +398,24 @@ static jpeg_dct_status_t decode_block(bitreader_t *b, const jpeg_dct_hdec_t *hdc
     return JPEG_DCT_OK;
 }
 
+/* One luma block's coefficients clamped to int8 (the identity-lut model input). */
+static inline void narrow_block(const int16_t *blk, int8_t *o) {
+#if JPEG_DCT_MVE
+    for (uint32_t k = 0u; k < 64u; k += 8u) {
+        vstrbq_s16(o + k, vmaxq_s16(vminq_s16(vld1q_s16(blk + k), vdupq_n_s16(127)), vdupq_n_s16(-128)));
+    }
+#else
+    for (uint32_t k = 0u; k < 64u; ++k) {
+        const int16_t v = blk[k];
+        o[k] = (int8_t)(v < -128 ? -128 : (v > 127 ? 127 : v));
+    }
+#endif
+}
+
+static inline int8_t clamp8(int32_t v) {
+    return (int8_t)(v < -128 ? -128 : (v > 127 ? 127 : v));
+}
+
 static bool planes_fit(const jpeg_dct_info_t *info, const jpeg_dct_planes_t *planes) {
     const uint32_t yb = (uint32_t)info->blocks_w * info->blocks_h;
     return planes->y != NULL && planes->cb != NULL && planes->cr != NULL && planes->y_capacity >= yb &&
@@ -344,9 +435,16 @@ jpeg_dct_status_t jpeg_dct_decode(const jpeg_dct_info_t *info, jpeg_dct_decoder_
         if (info->dc[t].count != 0u && build_hdec(&info->dc[t], &dec->dc[t]) != JPEG_DCT_OK) {
             return JPEG_DCT_ERR_TABLE;
         }
-        if (info->ac[t].count != 0u && build_hdec(&info->ac[t], &dec->ac[t]) != JPEG_DCT_OK) {
-            return JPEG_DCT_ERR_TABLE;
+        if (info->ac[t].count != 0u) {
+            if (build_hdec(&info->ac[t], &dec->ac[t]) != JPEG_DCT_OK) {
+                return JPEG_DCT_ERR_TABLE;
+            }
+            build_ac_fast(&info->ac[t], dec->ac_fast[t]);
         }
+    }
+    if (planes->input != NULL &&
+        planes->input_len < (uint32_t)info->blocks_w * info->blocks_h * JPEG_DCT_INPUT_CHANNELS) {
+        return JPEG_DCT_ERR_SPACE;
     }
     bitreader_t b = {info->scan, info->scan + info->scan_len, 0u, 0, 0u, 0u};
     int32_t pred[3] = {0, 0, 0};
@@ -367,14 +465,26 @@ jpeg_dct_status_t jpeg_dct_decode(const jpeg_dct_info_t *info, jpeg_dct_decoder_
             static const uint8_t comp_of[4] = {0, 0, 1, 2};
             for (uint32_t i = 0u; i < 4u; ++i) {
                 const uint32_t c = comp_of[i];
+                int16_t *blk = out[c] + 64u * blocks[i];
                 const jpeg_dct_status_t st = decode_block(&b, &dec->dc[info->comp_dc[c]], &dec->ac[info->comp_ac[c]],
-                                                          &pred[c], out[c] + 64u * blocks[i]);
+                                                          dec->ac_fast[info->comp_ac[c]], &pred[c], blk);
                 if (st != JPEG_DCT_OK) {
                     return st;
                 }
                 if (b.pad > 0u && (int32_t)b.pad > b.bits) {
                     return JPEG_DCT_ERR_TRUNCATED;
                 }
+                if (planes->input != NULL && c == 0u) {
+                    narrow_block(blk, planes->input + JPEG_DCT_INPUT_CHANNELS * blocks[i]);
+                }
+            }
+            if (planes->input != NULL) {
+                const int8_t cb = clamp8(out[1][64u * cblk]), cr = clamp8(out[2][64u * cblk]);
+                int8_t *o = planes->input + JPEG_DCT_INPUT_CHANNELS * yblk;
+                o[64] = cb;
+                o[65] = cr;
+                o[JPEG_DCT_INPUT_CHANNELS + 64u] = cb;
+                o[JPEG_DCT_INPUT_CHANNELS + 65u] = cr;
             }
         }
     }

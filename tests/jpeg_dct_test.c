@@ -19,7 +19,7 @@ static int g_checks, g_failures;
 static int16_t g_y[MAX_BLOCKS * 64u], g_cb[MAX_BLOCKS * 32u], g_cr[MAX_BLOCKS * 32u];
 static uint32_t g_mcu_bits[MAX_BLOCKS / 2u + 1u];
 static const jpeg_dct_planes_t g_planes = {g_y, g_cb, g_cr, MAX_BLOCKS, MAX_BLOCKS / 2u, g_mcu_bits,
-                                           MAX_BLOCKS / 2u + 1u};
+                                           MAX_BLOCKS / 2u + 1u, NULL, 0u};
 static jpeg_dct_decoder_t g_dec;
 static jpeg_dct_encoder_t g_enc;
 static uint8_t g_out[64 * 1024];
@@ -201,6 +201,22 @@ static void test_input(const uint8_t *jpeg, uint32_t len) {
     CHECK(in[0] == 127 && in[1] == -128 && in[2] == 127 && in[3] == -128);
     CHECK(jpeg_dct_to_input_i8(&info, &g_planes, lut, in, sizeof(in) - 1u) == JPEG_DCT_ERR_SPACE);
     CHECK(jpeg_dct_to_input_i8(&info, &g_planes, NULL, in, sizeof(in)) == JPEG_DCT_ERR_ARG);
+
+    /* Decoding straight into the input gives the same bytes as the separate pass, and the same planes. */
+    CHECK(decode_bytes(jpeg, len, &info) == JPEG_DCT_OK);
+    CHECK(jpeg_dct_to_input_i8(&info, &g_planes, lut, in, sizeof(in)) == JPEG_DCT_OK);
+    static int8_t fused[MAX_BLOCKS * JPEG_DCT_INPUT_CHANNELS];
+    static int16_t y_ref[MAX_BLOCKS * 64u];
+    memcpy(y_ref, g_y, sizeof(y_ref));
+    memset(fused, 0x5A, sizeof(fused));
+    jpeg_dct_planes_t with_input = g_planes;
+    with_input.input = fused;
+    with_input.input_len = sizeof(fused);
+    CHECK(jpeg_dct_parse(jpeg, len, &info) == JPEG_DCT_OK && jpeg_dct_decode(&info, &g_dec, &with_input) == JPEG_DCT_OK);
+    CHECK(memcmp(fused, in, sizeof(in)) == 0);
+    CHECK(memcmp(y_ref, g_y, sizeof(y_ref)) == 0);
+    with_input.input_len = sizeof(fused) - 1u;
+    CHECK(jpeg_dct_decode(&info, &g_dec, &with_input) == JPEG_DCT_ERR_SPACE);
 }
 
 /* Offset of the first byte after the segment with this marker, or 0. */

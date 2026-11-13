@@ -40,7 +40,7 @@ class _Info(ctypes.Structure):
 class _Planes(ctypes.Structure):
     _fields_ = [("y", ctypes.c_void_p), ("cb", ctypes.c_void_p), ("cr", ctypes.c_void_p),
                 ("y_capacity", ctypes.c_uint32), ("c_capacity", ctypes.c_uint32), ("mcu_bits", ctypes.c_void_p),
-                ("mcu_capacity", ctypes.c_uint32)]
+                ("mcu_capacity", ctypes.c_uint32), ("input", ctypes.c_void_p), ("input_len", ctypes.c_uint32)]
 
 
 _lib = None
@@ -90,7 +90,7 @@ class Frame:
         self.cb = np.zeros((bh, bw // 2, 64), np.int16)
         self.cr = np.zeros((bh, bw // 2, 64), np.int16)
         self.mcu_bits = np.zeros(bh * bw // 2 + 1, np.uint32)
-        self._dec = ctypes.create_string_buffer(8 * 1024 * 4)
+        self._dec = ctypes.create_string_buffer(64 * 1024)
         st = lib.jpeg_dct_decode(ctypes.byref(self._info), self._dec, ctypes.byref(self._planes()))
         if st:
             raise JpegDctError("decode", st)
@@ -101,7 +101,7 @@ class Frame:
                 raise ValueError("coefficient planes must stay C-contiguous int16")
         n = self.y.shape[0] * self.y.shape[1]
         return _Planes(self.y.ctypes.data, self.cb.ctypes.data, self.cr.ctypes.data, n, n // 2,
-                       self.mcu_bits.ctypes.data, self.mcu_bits.size)
+                       self.mcu_bits.ctypes.data, self.mcu_bits.size, None, 0)
 
     @property
     def size(self):

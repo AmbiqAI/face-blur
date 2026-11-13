@@ -40,7 +40,7 @@ constexpr uint32_t kMcus = kBlocks / 2u;
 uint32_t g_mcu_bits[kMcus + 1u];
 uint8_t g_dirty[kMcus];
 
-const jpeg_dct_planes_t kPlanes = {g_y, g_cb, g_cr, kBlocks, kBlocks / 2u, g_mcu_bits, kMcus + 1u};
+const jpeg_dct_planes_t kPlanes = {g_y, g_cb, g_cr, kBlocks, kBlocks / 2u, g_mcu_bits, kMcus + 1u, nullptr, 0u};
 
 SlotState g_state[2] = {SlotState::kEmpty, SlotState::kEmpty};
 uint32_t g_len[2] = {0u, 0u};
@@ -56,6 +56,7 @@ float g_out_scale = 0.0f;
 int32_t g_out_zero_point = 0;
 uint8_t g_weight_lut[256];
 int8_t g_input_lut[256];
+bool g_input_identity = false; /* input scale 1, zero point 0: the decoder writes the input itself */
 uint32_t g_dropped = 0u;
 uint32_t g_fallbacks = 0u;
 uint32_t g_inference_errors = 0u;
@@ -234,9 +235,11 @@ bool dct_mode_model_ok(const ModelRunner &runner, char *why, size_t why_len) {
         say(why, why_len, "DCT face model needs one int8 [1,32,40,1] output");
         return false;
     }
+    g_input_identity = true;
     for (int v = -128; v < 128; ++v) {
         const long q = std::lround(static_cast<float>(v) / in.scale) + in.zero_point;
         g_input_lut[v + 128] = static_cast<int8_t>(q < -128 ? -128 : (q > 127 ? 127 : q));
+        g_input_identity = g_input_identity && g_input_lut[v + 128] == v;
     }
     g_out_scale = out.scale;
     g_out_zero_point = out.zero_point;
@@ -267,9 +270,18 @@ bool dct_mode_process(const uint8_t *jpeg, uint32_t jpeg_bytes, ModelRunner &run
     DctModeTimings &t = result->timings;
     uint32_t mark = cycles();
     jpeg_dct_info_t info;
+    const ModelInput &in = runner.input();
+    /* With an identity input quantization the decoder fills the model input as it goes. */
+    const bool fused = g_model_ok && runner.loaded() && g_input_identity && in.bytes == kInputBytes &&
+                       in.data != nullptr;
+    jpeg_dct_planes_t planes = kPlanes;
+    if (fused) {
+        planes.input = static_cast<int8_t *>(in.data);
+        planes.input_len = in.bytes;
+    }
     const bool decoded = !FAULT(1u) && jpeg_dct_parse(jpeg, jpeg_bytes, &info) == JPEG_DCT_OK &&
                          info.blocks_w == kGridW && info.blocks_h == kGridH &&
-                         jpeg_dct_decode(&info, &g_dec, &kPlanes) == JPEG_DCT_OK;
+                         jpeg_dct_decode(&info, &g_dec, &planes) == JPEG_DCT_OK;
     t.decode_us = nsxv_cycles_to_us(cycles() - mark);
     if (!decoded) {
         /* No coefficients means nothing to blur: the frame cannot be emitted at all. */
@@ -279,10 +291,9 @@ bool dct_mode_process(const uint8_t *jpeg, uint32_t jpeg_bytes, ModelRunner &run
     }
 
     mark = cycles();
-    const ModelInput &in = runner.input();
     bool ok = g_model_ok && runner.loaded() && in.bytes == kInputBytes &&
-              jpeg_dct_to_input_i8(&info, &kPlanes, g_input_lut, static_cast<int8_t *>(in.data), in.bytes) ==
-                  JPEG_DCT_OK;
+              (fused || jpeg_dct_to_input_i8(&info, &kPlanes, g_input_lut, static_cast<int8_t *>(in.data),
+                                             in.bytes) == JPEG_DCT_OK);
     if (ok) {
         const uint32_t pad = kGridH * kGridW * JPEG_DCT_INPUT_CHANNELS;
         std::memset(static_cast<int8_t *>(in.data) + pad, g_input_lut[128], kInputBytes - pad);

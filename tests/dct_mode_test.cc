@@ -90,7 +90,7 @@ static std::vector<uint8_t> load(const char *path) {
 }
 
 static int16_t g_y[1200 * 64], g_cb[600 * 64], g_cr[600 * 64];
-static const jpeg_dct_planes_t g_planes = {g_y, g_cb, g_cr, 1200u, 600u, nullptr, 0u};
+static const jpeg_dct_planes_t g_planes = {g_y, g_cb, g_cr, 1200u, 600u, nullptr, 0u, nullptr, 0u};
 static jpeg_dct_decoder_t g_dec;
 
 static bool decode(const uint8_t *jpeg, uint32_t len) {
