@@ -16,6 +16,7 @@ const fields = {
   fps: document.querySelector("#fps"),
   inference: document.querySelector("#inference"),
   regions: document.querySelector("#regions"),
+  latency: document.querySelector("#latency"),
 };
 const context = canvas.getContext("2d", { alpha: false });
 const latencyBar = document.querySelector("#latency-bar");
@@ -106,6 +107,14 @@ function renderLatency() {
   rows.push(row(`Frame period · ${(1000 / period).toFixed(1)} fps`, period, 100, { cls: "total" }));
   rows.push(group("In parallel"));
   for (const [key, label] of PARALLEL_STAGES) rows.push(row(label, avg[key], null, { cls: "parallel" }));
+  // Capture to host: how old a frame is when it reaches this page (before the browser decodes it).
+  const latency = (avg.frameAge ?? 0) + avg.pipeline + avg.usbSend;
+  rows.push(group("Capture to host"));
+  rows.push(row("Camera frame age", avg.frameAge ?? 0, null, { cls: "parallel" }));
+  rows.push(row("Pipeline (decode to encode)", avg.pipeline, null, { cls: "parallel" }));
+  rows.push(row("USB send", avg.usbSend, null, { cls: "parallel" }));
+  rows.push(row("Total", latency, null, { cls: "total" }));
+  fields.latency.textContent = `${latency.toFixed(0)} ms`;
   if (viewerFps > 0) rows.push(row(`Viewer interval · ${viewerFps.toFixed(1)} fps`, 1000 / viewerFps, null, { cls: "parallel" }));
   latencyRows.replaceChildren(...rows);
   latencyBar.replaceChildren(...segments.map(([ms, color, label]) => {

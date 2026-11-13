@@ -38,6 +38,14 @@ if(NOT DEFINED NSX_FB_CAMERA_TCB_SRAM)
     set(NSX_FB_CAMERA_TCB_SRAM 0)
 endif()
 set(NSX_FB_CAMERA_IOM "${NSX_FB_CAMERA_IOM_DEFAULT}" CACHE STRING "IOM module the Arducam is wired to")
+# The pipeline is slower than the camera: capture one frame per trigger and always use the newest frame,
+# so the stream lags by about one frame period instead of a backlog of batched frames.
+option(NSX_FB_CAMERA_NEWEST_FRAME "Deliver the newest camera frame (one frame per trigger)" ON)
+if(NSX_FB_CAMERA_NEWEST_FRAME)
+    set(NSX_FB_CAMERA_BATCH_FRAMES 1)
+else()
+    set(NSX_FB_CAMERA_BATCH_FRAMES 4)
+endif()
 
 # DCT: blur in the JPEG domain (no pixel decode; the model reads DCT coefficients, frames leave as JPEG).
 option(NSX_FB_DCT "Blur in the JPEG DCT domain instead of decoding to pixels" ON)
@@ -117,6 +125,8 @@ target_compile_definitions(nsx_face_blur PRIVATE
     NSX_FB_TCM_ARENA=${NSX_FB_TCM_ARENA}
     NSX_FB_DCT=$<BOOL:${NSX_FB_DCT}>
     CAMERA_BATCH_BYTES=${NSX_FB_CAMERA_BATCH_BYTES}u
+    CAMERA_BATCH_FRAMES=${NSX_FB_CAMERA_BATCH_FRAMES}u
+    CAMERA_NEWEST_FRAME=$<BOOL:${NSX_FB_CAMERA_NEWEST_FRAME}>
     NSX_FB_WEIGHT_POOL_BYTES=${NSX_FB_WEIGHT_POOL_BYTES}u
     NSX_FB_DW_TCM_SCRATCH_BYTES=${NSX_FB_DW_TCM_SCRATCH_BYTES}u
     NSX_FB_CAMERA_TCB_SRAM=${NSX_FB_CAMERA_TCB_SRAM}

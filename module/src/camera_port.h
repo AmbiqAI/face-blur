@@ -43,6 +43,10 @@ bool camera_port_frame_ready(void);
  * and are handed out paced at the capture rate. On success *frame_bytes
  * holds the actual compressed size (variable per scene).
  */
+/* Age of the last delivered frame: from its estimated capture to its delivery, microseconds. */
+uint32_t camera_port_last_frame_age_us(void);
+/* Older frames dropped by newest-frame delivery since boot. */
+uint32_t camera_port_stale_frames(void);
 uint32_t camera_port_capture_jpeg(
     uint8_t *buffer,
     uint32_t capacity,

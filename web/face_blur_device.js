@@ -2,11 +2,11 @@
 export const USB_VENDOR_ID = 0xcafe;
 export const USB_PRODUCT_ID = 0x4013;
 export const WIRE_MAGIC = 0x33564246; // "FBV3"
-export const HEADER_BYTES = 76;
+export const HEADER_BYTES = 80;
 // Per-stage timings (u32 microseconds) after the 24-byte identity part of the header, in wire order.
 export const TIMING_FIELDS = [
   "captureWait", "cameraTransfer", "decode", "preprocess", "inference", "postprocess", "blur",
-  "pipeline", "downsample", "crc", "usbSend", "framePeriod", "encode",
+  "pipeline", "downsample", "crc", "usbSend", "framePeriod", "encode", "frameAge",
 ];
 export const MAX_PAYLOAD_BYTES = 320 * 240 * 2;
 export const MAX_JPEG_BYTES = 64 * 1024;

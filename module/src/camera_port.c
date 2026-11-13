@@ -129,7 +129,19 @@ static const camera_clock_t g_clock_ladder[] = {
  * stays smooth. Four frames per batch reach the same rate as larger batches
  * (the read spans whole sensor frame periods either way) at lower latency.
  */
+#ifndef CAMERA_BATCH_FRAMES
 #define CAMERA_BATCH_FRAMES 4u
+#endif
+/*
+ * Newest-frame delivery: hand out the most recent captured frame and drop older
+ * ones instead of pacing every frame of a batch. A consumer slower than the
+ * camera otherwise works through a backlog and every frame it sees is several
+ * frame periods old. Pair with CAMERA_BATCH_FRAMES 1 so each trigger captures
+ * one frame while the consumer works on the previous one.
+ */
+#ifndef CAMERA_NEWEST_FRAME
+#define CAMERA_NEWEST_FRAME 0
+#endif
 #ifndef CAMERA_BATCH_BYTES
 #define CAMERA_BATCH_BYTES (160u * 1024u)
 #endif
@@ -145,6 +157,9 @@ typedef struct {
     uint32_t ready_cycles;
     uint32_t interval_us;
     uint32_t wire_us;
+    uint32_t frames;        /* frames the trigger captured */
+    uint32_t arm_cycles;    /* when the trigger was armed */
+    uint32_t done_cycles;   /* when its capture was first seen complete (0: not observed) */
 } camera_batch_t;
 
 static ArducamCamera g_camera;
@@ -192,6 +207,9 @@ static uint32_t g_batch_delivered;
 static bool g_batch_armed;
 static uint32_t g_batch_trigger_frames;
 static uint32_t g_batch_arm_cycles;
+static uint32_t g_batch_done_cycles;
+static uint32_t g_last_frame_age_us;
+static uint32_t g_stale_frames;
 static uint32_t g_batch_poll_cycles;
 static uint32_t g_batch_last_ready_cycles;
 static uint32_t g_batch_span_estimate = 16u * 1024u;
@@ -629,6 +647,7 @@ static void camera_batch_arm_frames(uint32_t frames) {
     writeReg(&g_camera, CAMERA_REG_FRAMES, (uint8_t)(frames - 1u));
     startCapture(&g_camera);
     g_batch_arm_cycles = camera_now_cycles();
+    g_batch_done_cycles = 0u;
     g_batch_armed = true;
 }
 
@@ -802,6 +821,9 @@ static void camera_batch_service(bool force) {
         }
         const uint32_t frames = g_batch_trigger_frames;
         g_batch_span_estimate = g_dma_length / frames + 1024u;
+        batch->frames = frames;
+        batch->arm_cycles = g_batch_arm_cycles;
+        batch->done_cycles = g_batch_done_cycles;
         camera_batch_arm();
         const uint32_t ready = camera_now_cycles();
         batch->interval_us =
@@ -825,15 +847,20 @@ static void camera_batch_service(bool force) {
     }
     g_batch_poll_cycles = now;
     camera_batch_t *spare = &g_batches[g_deliver ^ 1u];
-    if (spare->frames_left != 0u) {
-        return;
-    }
     g_camera_busy = true;
-    if (!camera_capture_done()) {
-        if (camera_elapsed_us(g_batch_arm_cycles) > camera_batch_timeout_us()) {
-            g_batch_armed = false;
-            g_batch_error = 2u;
+    /* Completion is noted even while the spare buffer is full: it dates the frames for the age report. */
+    if (g_batch_done_cycles == 0u) {
+        if (!camera_capture_done()) {
+            if (camera_elapsed_us(g_batch_arm_cycles) > camera_batch_timeout_us()) {
+                g_batch_armed = false;
+                g_batch_error = 2u;
+            }
+            g_camera_busy = false;
+            return;
         }
+        g_batch_done_cycles = camera_now_cycles() | 1u;
+    }
+    if (spare->frames_left != 0u) {
         g_camera_busy = false;
         return;
     }
@@ -1098,6 +1125,14 @@ uint32_t camera_port_transfer_errors(void) {
     return g_transfer_errors;
 }
 
+uint32_t camera_port_last_frame_age_us(void) {
+    return g_last_frame_age_us;
+}
+
+uint32_t camera_port_stale_frames(void) {
+    return g_stale_frames;
+}
+
 uint8_t camera_port_init_stage(void) {
     return g_init_stage;
 }
@@ -1125,6 +1160,14 @@ uint32_t camera_port_capture_jpeg(
     const uint32_t wait_start = camera_now_cycles();
     uint32_t wire_us = 0u;
     camera_batch_t *batch = &g_batches[g_deliver];
+#if CAMERA_NEWEST_FRAME
+    camera_batch_service(false);
+    if (batch->frames_left != 0u && g_batches[g_deliver ^ 1u].frames_left != 0u) {
+        /* A newer batch is waiting: the rest of this one is stale. */
+        g_stale_frames += batch->frames_left;
+        batch->frames_left = 0u;
+    }
+#else
     if (batch->frames_left != 0u && batch->interval_us != 0u) {
         /* Pace delivery across the batch period instead of bursting. */
         const uint32_t due_us = g_batch_delivered * batch->interval_us;
@@ -1134,6 +1177,7 @@ uint32_t camera_port_capture_jpeg(
             camera_batch_idle(idle_cb);
         }
     }
+#endif
     /*
      * Also reached when idle_cb discarded the batch during pacing (a stream
      * restart): its frames must not be delivered, so wait for a fresh one.
@@ -1174,7 +1218,27 @@ uint32_t camera_port_capture_jpeg(
         camera_bulk_note_failure();
         return 5u;
     }
+#if CAMERA_NEWEST_FRAME
+    /* Skip to the batch's last (newest) frame. */
+    while (batch->frames_left > 1u) {
+        batch->pos = start + length;
+        --batch->frames_left;
+        ++g_stale_frames;
+        if (!camera_batch_next_frame(batch, &start, &length)) {
+            batch->frames_left = 0u;
+            camera_bulk_note_failure();
+            return 5u;
+        }
+    }
+#endif
     g_bulk_failures = 0u;
+    /* Frame k of n ended about (k + 1) / n of the way from the trigger to the capture's completion. */
+    const uint32_t index = batch->frames - batch->frames_left;
+    uint32_t captured = batch->ready_cycles;
+    if (batch->done_cycles != 0u && batch->frames != 0u && index < batch->frames) {
+        captured = batch->arm_cycles + (batch->done_cycles - batch->arm_cycles) / batch->frames * (index + 1u);
+    }
+    g_last_frame_age_us = camera_elapsed_us(captured);
     batch->pos = start + length;
     --batch->frames_left;
     ++g_batch_delivered;

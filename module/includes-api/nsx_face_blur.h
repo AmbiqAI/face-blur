@@ -60,6 +60,7 @@ typedef struct {
     uint32_t preprocess_us;      /* frame -> model input (near 0 when fused into the first layer) */
     uint32_t postprocess_us;     /* blur weights / mask, regions */
     uint32_t encode_us;          /* JPEG builds: entropy re-encode (decode_us is the entropy decode) */
+    uint32_t camera_age_us;      /* nsx_face_blur_next only: frame capture to delivery by the camera driver */
     int32_t slot_;               /* private */
 } nsx_fb_frame_t;
 

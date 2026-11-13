@@ -8,9 +8,9 @@ import zlib
 
 MAGIC = 0x33564246  # "FBV3"
 TIMING_FIELDS = ("capture_wait", "camera_transfer", "decode", "preprocess", "inference", "postprocess", "blur",
-                 "pipeline", "downsample", "crc", "usb_send", "frame_period", "encode")
+                 "pipeline", "downsample", "crc", "usb_send", "frame_period", "encode", "frame_age")
 HEADER = struct.Struct("<IHHIIIHBB" + "I" * len(TIMING_FIELDS))
-assert HEADER.size == 76
+assert HEADER.size == 80
 FLAG_FALLBACK = 0x01
 FLAG_JPEG = 0x02
 MAX_JPEG = 64 * 1024

@@ -54,8 +54,9 @@ typedef struct __attribute__((packed)) {
     uint32_t usb_send_us;        /* the previous frame's USB transfer */
     uint32_t frame_period_us;    /* since the previous frame */
     uint32_t encode_us;          /* JPEG frames: entropy re-encode */
+    uint32_t frame_age_us;       /* camera capture to delivery to the pipeline */
 } wire_header_t;
-_Static_assert(sizeof(wire_header_t) == 76u, "wire header must be 76 bytes");
+_Static_assert(sizeof(wire_header_t) == 80u, "wire header must be 80 bytes");
 
 typedef struct {
     bool active;
@@ -256,6 +257,7 @@ static void offer_frame(nsx_fb_frame_t *frame, uint32_t frame_period_us) {
         .pipeline_us = frame->total_us,
         .frame_period_us = frame_period_us,
         .encode_us = frame->encode_us,
+        .frame_age_us = frame->camera_age_us,
     };
     if (jpeg) {
         if (frame->jpeg == NULL || frame->jpeg_bytes == 0u) {

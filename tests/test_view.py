@@ -26,7 +26,7 @@ def test_frame():
     f = frames[0]
     assert (f["width"], f["height"], f["sequence"], f["regions"]) == (2, 1, 1, 2)
     assert f["fps"] == 12.34
-    assert view.HEADER.size == 76
+    assert view.HEADER.size == 80
     assert f["timings_ms"] == {k: i + 1.5 for i, k in enumerate(view.TIMING_FIELDS)}
 
 

@@ -52,6 +52,7 @@ test("parses a complete frame", () => {
   assert.equal(frame.timingsMs.inference, 5.5);
   assert.equal(frame.timingsMs.usbSend, 11.5);
   assert.equal(frame.timingsMs.encode, 13.5);
+  assert.equal(frame.timingsMs.frameAge, 14.5);
   assert.equal(frame.jpeg, false);
 });
 

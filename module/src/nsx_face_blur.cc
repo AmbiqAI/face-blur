@@ -320,6 +320,7 @@ extern "C" nsx_fb_status_t nsx_face_blur_next(nsx_fb_frame_t *out) {
     if (rc == NSX_FB_OK) {
         out->capture_wait_us = capture_us;
         out->camera_transfer_us = transfer_us;
+        out->camera_age_us = camera_port_last_frame_age_us();
         g_fb_profile.capture_wait_us = g_fb_profile.capture_wait_us + capture_us;
         g_fb_profile.transfer_us = transfer_us;
     }
