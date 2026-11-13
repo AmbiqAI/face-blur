@@ -11,6 +11,9 @@
 
 void weight_stage_reset();
 void *weight_stage_alloc(size_t bytes);
+/* Allocates only when staging pays off: a layer with few output positions reads each weight
+ * few times, so large weights of such layers stay in NVM and leave the pool to others. */
+void *weight_stage_alloc_for(size_t bytes, uint32_t output_positions);
 size_t weight_stage_used();
 
 /* Wraps a stock registration: copies the node's weights (input 1) into the

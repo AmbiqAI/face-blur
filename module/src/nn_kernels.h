@@ -42,7 +42,7 @@ int nn_dwconv3x3_s8_prepare(const nn_dwconv3x3_params_t *p, const int8_t *filter
                             const int32_t *bias, const int32_t *mult, const int32_t *shift,
                             nn_dwconv3x3_weights_t *w);
 
-/* scratch holds the zero-point-padded input (nn_dwconv3x3_s8_scratch_bytes). */
+/* scratch holds three zero-point-padded input rows (nn_dwconv3x3_s8_scratch_bytes); output rows are produced top to bottom. */
 int nn_dwconv3x3_s8(const nn_dwconv3x3_params_t *p, const nn_dwconv3x3_weights_t *w,
                     const int8_t *input, int8_t *scratch, int8_t *output);
 

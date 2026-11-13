@@ -17,7 +17,9 @@ elseif(NSX_BOARD MATCHES "^apollo(330mP|510dL)_evb$")
     # NSX_POWER_PERF_HIGH is HP1 (192 MHz) on these parts; the app selects NSX_POWER_PERF_MAX (HP2, PLL, 250 MHz).
     set(NSX_FB_CPU_MHZ 250)
     set(NSX_FB_PERF_MAX 1)
-    set(NSX_FB_DW_TCM_SCRATCH_BYTES 73728)
+    # Depthwise pads three input rows at a time (largest ring 9 KB); the rest of DTCM stages weights.
+    set(NSX_FB_DW_TCM_SCRATCH_BYTES 12288)
+    set(NSX_FB_WEIGHT_POOL_BYTES 110592)
     set(NSX_FB_CAMERA_BATCH_BYTES 163840)
 elseif(NSX_BOARD MATCHES "^apollo4p(_blue_(kbr|kxr))?_evb$")
     message(FATAL_ERROR "nsx-face-blur: face_blur_soft256_v2 needs a 320 KB tensor arena, which does not fit "
