@@ -8,6 +8,7 @@ import {
   FrameParser,
   HEADER_BYTES,
   MAX_PAYLOAD_BYTES,
+  TIMING_FIELDS,
   WIRE_MAGIC,
   crc32,
   findVendorInterface,
@@ -27,8 +28,7 @@ function packet({ width = 2, height = 1, payload = Uint8Array.of(0, 0xf8, 0xe0, 
   view.setUint16(20, 2174, true);
   view.setUint8(22, 2);
   view.setUint8(23, flags);
-  view.setUint32(24, 24600, true);
-  view.setUint32(28, 43600, true);
+  TIMING_FIELDS.forEach((_, i) => view.setUint32(24 + 4 * i, 1000 * (i + 1) + 500, true));
   out.set(payload, HEADER_BYTES);
   return out;
 }
@@ -44,7 +44,26 @@ test("parses a complete frame", () => {
   assert.equal(frame.sequence, 7);
   assert.equal(frame.deviceFps, 21.74);
   assert.equal(frame.regions, 2);
-  assert.equal(frame.inferenceMs, 24.6);
+  assert.equal(HEADER_BYTES, 24 + 4 * TIMING_FIELDS.length);
+  TIMING_FIELDS.forEach((name, i) => assert.equal(frame.timingsMs[name], i + 1.5, name));
+  assert.equal(frame.timingsMs.inference, 5.5);
+  assert.equal(frame.timingsMs.usbSend, 11.5);
+});
+
+test("rejects the old FBV1 header", () => {
+  const data = packet();
+  new DataView(data.buffer).setUint32(0, 0x31564246, true);
+  const parser = new FrameParser();
+  assert.deepEqual(parser.feed(data), []);
+  assert.ok(parser.resyncs >= 1);
+});
+
+test("keeps all-ones timings without overflow", () => {
+  const data = packet();
+  const view = new DataView(data.buffer);
+  TIMING_FIELDS.forEach((_, i) => view.setUint32(24 + 4 * i, 0xffffffff, true));
+  const [frame] = new FrameParser().feed(data);
+  assert.equal(frame.timingsMs.framePeriod, 0xffffffff / 1000);
 });
 
 test("reassembles a frame split across reads", () => {

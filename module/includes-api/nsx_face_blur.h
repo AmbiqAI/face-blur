@@ -51,8 +51,12 @@ typedef struct {
     uint32_t decode_us;
     uint32_t inference_us;
     uint32_t blur_us;
-    uint32_t total_us;      /* decode through blur */
-    int32_t slot_;          /* private */
+    uint32_t total_us;           /* decode through blur */
+    uint32_t capture_wait_us;    /* nsx_face_blur_next only: waiting for the camera's frame */
+    uint32_t camera_transfer_us; /* nsx_face_blur_next only: SPI time of the frame's camera batch (DMA) */
+    uint32_t preprocess_us;      /* frame -> model input (near 0 when fused into the first layer) */
+    uint32_t postprocess_us;     /* blur weights / mask, regions */
+    int32_t slot_;               /* private */
 } nsx_fb_frame_t;
 
 typedef struct {

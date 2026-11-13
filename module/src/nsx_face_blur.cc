@@ -234,6 +234,8 @@ extern "C" nsx_fb_status_t nsx_face_blur_process(const uint8_t *jpeg, uint32_t j
     out->decode_us = result.timings.decode_us;
     out->inference_us = result.timings.inference_us;
     out->blur_us = result.timings.blur_us;
+    out->preprocess_us = result.timings.preprocess_us;
+    out->postprocess_us = result.timings.postprocess_us;
     out->total_us = nsxv_cycles_to_us(cycles() - start);
     out->slot_ = slot;
     ++g_frames;
@@ -276,6 +278,8 @@ extern "C" nsx_fb_status_t nsx_face_blur_next(nsx_fb_frame_t *out) {
     g_consecutive_camera_errors = 0u;
     const nsx_fb_status_t rc = nsx_face_blur_process(g_jpeg, bytes, out);
     if (rc == NSX_FB_OK) {
+        out->capture_wait_us = capture_us;
+        out->camera_transfer_us = transfer_us;
         g_fb_profile.capture_wait_us = g_fb_profile.capture_wait_us + capture_us;
         g_fb_profile.transfer_us = transfer_us;
     }

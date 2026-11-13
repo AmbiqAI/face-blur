@@ -10,7 +10,11 @@ import view  # noqa: E402
 
 def packet(w=2, h=1, payload=b"\x00\xf8\xe0\x07", seq=1, flags=0, crc=None):
     crc = zlib.crc32(payload) if crc is None else crc
-    return view.HEADER.pack(view.MAGIC, w, h, seq, len(payload), crc, 1234, 2, flags, 25000, 44000) + payload
+    timings = [1000 * (i + 1) + 500 for i in range(len(view.TIMING_FIELDS))]
+    return view.HEADER.pack(view.MAGIC, w, h, seq, len(payload), crc, 1234, 2, flags, *timings) + payload
+
+
+ZERO_TIMINGS = (0,) * len(view.TIMING_FIELDS)
 
 
 def test_frame():
@@ -19,6 +23,16 @@ def test_frame():
     f = frames[0]
     assert (f["width"], f["height"], f["sequence"], f["regions"]) == (2, 1, 1, 2)
     assert f["fps"] == 12.34
+    assert view.HEADER.size == 72
+    assert f["timings_ms"] == {k: i + 1.5 for i, k in enumerate(view.TIMING_FIELDS)}
+
+
+def test_old_fbv1_magic_is_rejected():
+    data = bytearray(packet())
+    data[0:4] = struct.pack("<I", 0x31564246)
+    p = view.FrameParser()
+    assert p.feed(bytes(data)) == []
+    assert p.resyncs >= 1
 
 
 def test_split_across_reads():
@@ -44,11 +58,11 @@ def test_crc_error_rejected_then_recovers():
 
 def test_oversized_and_inconsistent_headers_are_skipped():
     p = view.FrameParser()
-    bad = view.HEADER.pack(view.MAGIC, 2, 1, 1, view.MAX_PAYLOAD + 2, 0, 0, 0, 0, 0, 0)
+    bad = view.HEADER.pack(view.MAGIC, 2, 1, 1, view.MAX_PAYLOAD + 2, 0, 0, 0, 0, *ZERO_TIMINGS)
     assert p.feed(bad) == []
     assert len(p.feed(packet())) == 1
     p = view.FrameParser()
-    assert p.feed(view.HEADER.pack(view.MAGIC, 3, 3, 1, 4, 0, 0, 0, 0, 0, 0)) == []
+    assert p.feed(view.HEADER.pack(view.MAGIC, 3, 3, 1, 4, 0, 0, 0, 0, *ZERO_TIMINGS)) == []
 
 
 def test_status_packet_has_no_payload():

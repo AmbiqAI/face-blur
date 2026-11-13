@@ -6,8 +6,11 @@ import sys
 import time
 import zlib
 
-MAGIC = 0x31564246
-HEADER = struct.Struct("<IHHIIIHBBII")
+MAGIC = 0x32564246  # "FBV2"
+TIMING_FIELDS = ("capture_wait", "camera_transfer", "decode", "preprocess", "inference", "postprocess", "blur",
+                 "pipeline", "downsample", "crc", "usb_send", "frame_period")
+HEADER = struct.Struct("<IHHIIIHBB" + "I" * len(TIMING_FIELDS))
+assert HEADER.size == 72
 FLAG_FALLBACK = 0x01
 FLAG_CAMERA_DOWN = 0x40
 FLAG_MODEL_FAILED = 0x80
@@ -41,7 +44,8 @@ class FrameParser:
             if len(self.buf) < HEADER.size:
                 return out
             fields = HEADER.unpack_from(self.buf)
-            _, w, h, seq, size, crc, fps, regions, flags, inf_us, total_us = fields
+            _, w, h, seq, size, crc, fps, regions, flags = fields[:9]
+            timings_ms = {k: v / 1000.0 for k, v in zip(TIMING_FIELDS, fields[9:])}
             if size > MAX_PAYLOAD or (size and size != w * h * 2):
                 self.resyncs += 1
                 del self.buf[:4]
@@ -54,7 +58,7 @@ class FrameParser:
                 self.crc_errors += 1
                 continue
             out.append(dict(width=w, height=h, sequence=seq, payload=payload, fps=fps / 100.0, regions=regions,
-                            flags=flags, inference_ms=inf_us / 1000.0, total_ms=total_us / 1000.0))
+                            flags=flags, timings_ms=timings_ms))
 
 
 def rgb565_to_bgr(payload, width, height):
@@ -137,7 +141,7 @@ def main():
                     saved = True
                 if not args.no_window:
                     shown = cv2.resize(image, None, fx=args.scale, fy=args.scale, interpolation=cv2.INTER_NEAREST)
-                    label = f"device {frame['fps']:.1f} fps  inf {frame['inference_ms']:.1f} ms  regions {frame['regions']}"
+                    label = f"device {frame['fps']:.1f} fps  inf {frame['timings_ms']['inference']:.1f} ms  regions {frame['regions']}"
                     if frame["flags"] & FLAG_FALLBACK:
                         label += "  FALLBACK"
                     cv2.putText(shown, label, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1, cv2.LINE_AA)
@@ -158,8 +162,9 @@ def main():
     print(f"received {received} frames in {elapsed:.1f} s = {received / elapsed:.1f} fps on the viewer, "
           f"crc_errors {parser.crc_errors}, resyncs {parser.resyncs}")
     if last:
-        print(f"last frame {last['width']}x{last['height']}: device {last['fps']:.2f} fps, "
-              f"inference {last['inference_ms']:.1f} ms, pipeline {last['total_ms']:.1f} ms, regions {last['regions']}")
+        t = last["timings_ms"]
+        print(f"last frame {last['width']}x{last['height']}: device {last['fps']:.2f} fps, regions {last['regions']}")
+        print("  " + ", ".join(f"{k} {v:.1f} ms" for k, v in t.items()))
     return 0 if received else 1
 
 

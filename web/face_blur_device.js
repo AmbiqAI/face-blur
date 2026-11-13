@@ -1,8 +1,13 @@
 // WebUSB session and stream parser for the nsx-face-blur app. No DOM use, so it also runs under Node.
 export const USB_VENDOR_ID = 0xcafe;
 export const USB_PRODUCT_ID = 0x4013;
-export const WIRE_MAGIC = 0x31564246;
-export const HEADER_BYTES = 32;
+export const WIRE_MAGIC = 0x32564246; // "FBV2"
+export const HEADER_BYTES = 72;
+// Per-stage timings (u32 microseconds) after the 24-byte identity part of the header, in wire order.
+export const TIMING_FIELDS = [
+  "captureWait", "cameraTransfer", "decode", "preprocess", "inference", "postprocess", "blur",
+  "pipeline", "downsample", "crc", "usbSend", "framePeriod",
+];
 export const MAX_PAYLOAD_BYTES = 320 * 240 * 2;
 export const FLAG_FALLBACK = 0x01;
 export const FLAG_CAMERA_DOWN = 0x40;
@@ -67,6 +72,10 @@ export class FrameParser {
         this.crcErrors += 1;
         continue;
       }
+      const timingsMs = {};
+      TIMING_FIELDS.forEach((name, i) => {
+        timingsMs[name] = view.getUint32(24 + 4 * i, true) / 1000;
+      });
       packets.push({
         width,
         height,
@@ -75,8 +84,7 @@ export class FrameParser {
         deviceFps: view.getUint16(20, true) / 100,
         regions: view.getUint8(22),
         flags: view.getUint8(23),
-        inferenceMs: view.getUint32(24, true) / 1000,
-        totalMs: view.getUint32(28, true) / 1000,
+        timingsMs,
       });
     }
     this.buffer.copyWithin(0, offset, this.length);
