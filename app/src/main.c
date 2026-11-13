@@ -16,8 +16,9 @@
 #include "nsx_timer.h"
 #include "nsx_usb.h"
 
-#define WIRE_MAGIC 0x32564246u /* "FBV2" */
+#define WIRE_MAGIC 0x33564246u /* "FBV3" */
 #define WIRE_FLAG_FALLBACK 0x01u
+#define WIRE_FLAG_JPEG 0x02u /* payload is a baseline JPEG, not RGB565 */
 #define WIRE_FLAG_CAMERA_DOWN 0x40u
 #define WIRE_FLAG_MODEL_FAILED 0x80u
 
@@ -52,8 +53,9 @@ typedef struct __attribute__((packed)) {
     uint32_t crc_us;
     uint32_t usb_send_us;        /* the previous frame's USB transfer */
     uint32_t frame_period_us;    /* since the previous frame */
+    uint32_t encode_us;          /* JPEG frames: entropy re-encode */
 } wire_header_t;
-_Static_assert(sizeof(wire_header_t) == 72u, "wire header must be 72 bytes");
+_Static_assert(sizeof(wire_header_t) == 76u, "wire header must be 76 bytes");
 
 typedef struct {
     bool active;
@@ -240,7 +242,9 @@ static void offer_frame(nsx_fb_frame_t *frame, uint32_t frame_period_us) {
         return;
     }
     g_app_profile.offered = g_app_profile.offered + 1u;
-    const uint8_t flags = (frame->flags & NSX_FB_FLAG_FALLBACK) != 0u ? WIRE_FLAG_FALLBACK : 0u;
+    const bool jpeg = (frame->flags & NSX_FB_FLAG_JPEG) != 0u;
+    const uint8_t flags = (uint8_t)(((frame->flags & NSX_FB_FLAG_FALLBACK) != 0u ? WIRE_FLAG_FALLBACK : 0u) |
+                                    (jpeg ? WIRE_FLAG_JPEG : 0u));
     wire_header_t timing = {
         .capture_wait_us = frame->capture_wait_us,
         .camera_transfer_us = frame->camera_transfer_us,
@@ -251,7 +255,18 @@ static void offer_frame(nsx_fb_frame_t *frame, uint32_t frame_period_us) {
         .blur_us = frame->blur_us,
         .pipeline_us = frame->total_us,
         .frame_period_us = frame_period_us,
+        .encode_us = frame->encode_us,
     };
+    if (jpeg) {
+        if (frame->jpeg == NULL || frame->jpeg_bytes == 0u) {
+            (void)nsx_face_blur_release(frame);
+            return;
+        }
+        g_tx.held = *frame;
+        g_tx.holding = true;
+        sender_begin(frame->jpeg, frame->jpeg_bytes, frame->width, frame->height, frame->regions, flags, &timing);
+        return;
+    }
 #if NSX_FB_USB_HALF_RES
     const uint32_t ds_start = cycles();
     const nsx_fb_status_t status = nsx_face_blur_downsample_half(frame->pixels, frame->width, frame->height, g_half,

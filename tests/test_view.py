@@ -8,6 +8,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import view  # noqa: E402
 
 
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "camera" / "ov5640_0.jpg"
+
+
 def packet(w=2, h=1, payload=b"\x00\xf8\xe0\x07", seq=1, flags=0, crc=None):
     crc = zlib.crc32(payload) if crc is None else crc
     timings = [1000 * (i + 1) + 500 for i in range(len(view.TIMING_FIELDS))]
@@ -23,13 +26,31 @@ def test_frame():
     f = frames[0]
     assert (f["width"], f["height"], f["sequence"], f["regions"]) == (2, 1, 1, 2)
     assert f["fps"] == 12.34
-    assert view.HEADER.size == 72
+    assert view.HEADER.size == 76
     assert f["timings_ms"] == {k: i + 1.5 for i, k in enumerate(view.TIMING_FIELDS)}
 
 
-def test_old_fbv1_magic_is_rejected():
+def test_jpeg_frame():
+    jpeg = FIXTURE.read_bytes()
+    frames = view.FrameParser().feed(packet(320, 240, jpeg, flags=view.FLAG_JPEG))
+    assert len(frames) == 1 and frames[0]["jpeg"] and frames[0]["payload"] == jpeg
+    assert view.frame_to_bgr(frames[0]).shape == (240, 320, 3)
+
+
+def test_jpeg_bounds_and_markers():
+    p = view.FrameParser()
+    assert p.feed(packet(320, 240, b"\x00" * 64, flags=view.FLAG_JPEG)) == []
+    assert p.crc_errors == 1
+    big = b"\xff\xd8" + b"\x00" * view.MAX_JPEG + b"\xff\xd9"
+    assert p.feed(packet(320, 240, big, flags=view.FLAG_JPEG)) == []
+    assert p.resyncs >= 1
+    assert view.FrameParser().feed(packet(320, 240, b"", flags=view.FLAG_JPEG, crc=0)) == []
+    assert len(view.FrameParser().feed(packet(320, 240, b"\xff\xd8\xff\xd9", flags=view.FLAG_JPEG))) == 1
+
+
+def test_old_magics_are_rejected():
     data = bytearray(packet())
-    data[0:4] = struct.pack("<I", 0x31564246)
+    data[0:4] = struct.pack("<I", 0x32564246)
     p = view.FrameParser()
     assert p.feed(bytes(data)) == []
     assert p.resyncs >= 1

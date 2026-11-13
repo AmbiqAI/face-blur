@@ -39,7 +39,13 @@ if(NOT DEFINED NSX_FB_CAMERA_TCB_SRAM)
 endif()
 set(NSX_FB_CAMERA_IOM "${NSX_FB_CAMERA_IOM_DEFAULT}" CACHE STRING "IOM module the Arducam is wired to")
 
-set(NSX_FB_MODEL "${CMAKE_CURRENT_LIST_DIR}/model/face_blur_soft256_v2_int8.tflite")
+# DCT: blur in the JPEG domain (no pixel decode; the model reads DCT coefficients, frames leave as JPEG).
+option(NSX_FB_DCT "Blur in the JPEG DCT domain instead of decoding to pixels" ON)
+if(NSX_FB_DCT)
+    set(NSX_FB_MODEL "${CMAKE_CURRENT_LIST_DIR}/model/face_blur_dct_int8.tflite")
+else()
+    set(NSX_FB_MODEL "${CMAKE_CURRENT_LIST_DIR}/model/face_blur_soft256_v2_int8.tflite")
+endif()
 if(NOT EXISTS "${NSX_FB_MODEL}")
     message(FATAL_ERROR "nsx-face-blur: model not found: ${NSX_FB_MODEL}")
 endif()
@@ -60,6 +66,8 @@ set(NSX_FB_JPEGDEC "${CMAKE_CURRENT_LIST_DIR}/third_party/jpegdec")
 add_library(nsx_face_blur STATIC
     ${NSX_FB_SRC}/nsx_face_blur.cc
     ${NSX_FB_SRC}/face_mode.cc
+    ${NSX_FB_SRC}/dct_mode.cc
+    ${NSX_FB_SRC}/jpeg_dct.c
     ${NSX_FB_SRC}/face_blur.c
     ${NSX_FB_SRC}/face_seg.c
     ${NSX_FB_SRC}/frame_resample.c
@@ -107,6 +115,7 @@ target_compile_definitions(nsx_face_blur PRIVATE
     NSXV_CPU_MHZ=${NSX_FB_CPU_MHZ}
     NSXV_CAMERA_IOM=${NSX_FB_CAMERA_IOM}
     NSX_FB_TCM_ARENA=${NSX_FB_TCM_ARENA}
+    NSX_FB_DCT=$<BOOL:${NSX_FB_DCT}>
     CAMERA_BATCH_BYTES=${NSX_FB_CAMERA_BATCH_BYTES}u
     NSX_FB_WEIGHT_POOL_BYTES=${NSX_FB_WEIGHT_POOL_BYTES}u
     NSX_FB_DW_TCM_SCRATCH_BYTES=${NSX_FB_DW_TCM_SCRATCH_BYTES}u

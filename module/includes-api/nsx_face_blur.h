@@ -41,9 +41,12 @@ typedef struct {
 /* NSX_FB_FLAG_* in nsx_fb_frame_t.flags */
 #define NSX_FB_FLAG_SANITIZED 0x01u
 #define NSX_FB_FLAG_FALLBACK 0x02u /* whole frame blurred: segmentation was unavailable */
+#define NSX_FB_FLAG_JPEG 0x04u     /* the frame is a JPEG (jpeg/jpeg_bytes), not RGB565 pixels */
 
 typedef struct {
-    const uint16_t *pixels; /* RGB565 little-endian; valid until nsx_face_blur_release() */
+    const uint16_t *pixels; /* RGB565 little-endian; valid until nsx_face_blur_release(); NULL for a JPEG frame */
+    const uint8_t *jpeg;    /* NSX_FB_FLAG_JPEG builds: the blurred baseline JPEG; valid until release */
+    uint32_t jpeg_bytes;
     uint16_t width;
     uint16_t height;
     uint8_t regions;        /* blurred mask regions */
@@ -56,6 +59,7 @@ typedef struct {
     uint32_t camera_transfer_us; /* nsx_face_blur_next only: SPI time of the frame's camera batch (DMA) */
     uint32_t preprocess_us;      /* frame -> model input (near 0 when fused into the first layer) */
     uint32_t postprocess_us;     /* blur weights / mask, regions */
+    uint32_t encode_us;          /* JPEG builds: entropy re-encode (decode_us is the entropy decode) */
     int32_t slot_;               /* private */
 } nsx_fb_frame_t;
 

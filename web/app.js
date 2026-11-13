@@ -1,5 +1,6 @@
 import {
   FLAG_FALLBACK,
+  FLAG_JPEG,
   FaceBlurSession,
   USB_PRODUCT_ID,
   USB_VENDOR_ID,
@@ -20,16 +21,18 @@ const context = canvas.getContext("2d", { alpha: false });
 const latencyBar = document.querySelector("#latency-bar");
 const latencyRows = document.querySelector("#latency-rows");
 
-// Serial stages add up to the frame period; parallel ones overlap it.
+// Serial stages add up to the frame period; parallel ones overlap it. Labels follow the frame type:
+// JPEG frames are blurred in the DCT domain (entropy decode, coefficient blur, re-encode).
 const SERIAL_STAGES = [
-  ["captureWait", "Camera wait", "#8b8b84"],
-  ["decode", "JPEG decode", "#e0a030"],
-  ["preprocess", "Input prep", "#c66bd6"],
-  ["inference", "Inference", "#1f6feb"],
-  ["postprocess", "Post-process", "#20a39e"],
-  ["blur", "Blur", "#d9534f"],
-  ["downsample", "USB downsample", "#7aa33a"],
-  ["crc", "CRC32", "#a07850"],
+  ["captureWait", "Camera wait", "Camera wait", "#8b8b84"],
+  ["decode", "JPEG decode", "Entropy decode", "#e0a030"],
+  ["preprocess", "Input prep", "Input prep", "#c66bd6"],
+  ["inference", "Inference", "Inference", "#1f6feb"],
+  ["postprocess", "Post-process", "Post-process", "#20a39e"],
+  ["blur", "Blur", "DCT blur", "#d9534f"],
+  ["encode", "Re-encode", "Re-encode", "#5b6abf"],
+  ["downsample", "USB downsample", "USB downsample", "#7aa33a"],
+  ["crc", "CRC32", "CRC32", "#a07850"],
 ];
 const PARALLEL_STAGES = [
   ["cameraTransfer", "Camera SPI (DMA)"],
@@ -38,6 +41,8 @@ const PARALLEL_STAGES = [
 const OTHER_COLOR = "#cfcfc8";
 let latencySum = null;
 let latencyCount = 0;
+let latencyJpeg = false;
+let decoding = false;
 let viewerFps = 0;
 
 function resetLatency() {
@@ -84,14 +89,15 @@ function renderLatency() {
   if (!latencySum || latencyCount === 0) return;
   const avg = Object.fromEntries(Object.entries(latencySum).map(([k, v]) => [k, v / latencyCount]));
   // The first frame after a connect has no previous frame to time against.
-  const period = avg.framePeriod > 0 ? avg.framePeriod : SERIAL_STAGES.reduce((s, [k]) => s + avg[k], 0);
+  const period = avg.framePeriod > 0 ? avg.framePeriod : SERIAL_STAGES.reduce((s, [k]) => s + (avg[k] ?? 0), 0);
   if (!(period > 0)) return;
-  const serial = SERIAL_STAGES.reduce((s, [k]) => s + avg[k], 0);
+  const serial = SERIAL_STAGES.reduce((s, [k]) => s + (avg[k] ?? 0), 0);
   const other = Math.max(0, period - serial);
   const rows = [group("Pipeline")];
   const segments = [];
-  for (const [key, label, color] of SERIAL_STAGES) {
-    if (key === "downsample" && avg[key] === 0) continue;
+  for (const [key, pixelLabel, jpegLabel, color] of SERIAL_STAGES) {
+    if ((key === "downsample" || key === "encode") && !(avg[key] > 0)) continue;
+    const label = latencyJpeg ? jpegLabel : pixelLabel;
     rows.push(row(label, avg[key], 100 * avg[key] / period, { color }));
     segments.push([avg[key], color, label]);
   }
@@ -135,11 +141,29 @@ function setConnected(connected) {
   }
 }
 
-function draw(packet) {
-  const status = statusMessage(packet.flags);
-  if (status) {
-    setNotice(status, "error");
-    return;
+function show(source, width, height) {
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  context.drawImage(source, 0, 0, width, height);
+}
+
+function present(packet) {
+  if (packet.jpeg) {
+    // One decode at a time keeps frames in order; frames arriving meanwhile are skipped.
+    if (decoding) return false;
+    decoding = true;
+    createImageBitmap(new Blob([packet.payload], { type: "image/jpeg" }))
+      .then((bitmap) => {
+        if (session) show(bitmap, packet.width, packet.height);
+        bitmap.close();
+      })
+      .catch(() => setNotice("A frame could not be decoded.", "warn"))
+      .finally(() => {
+        decoding = false;
+      });
+    return true;
   }
   if (!image || image.width !== packet.width || image.height !== packet.height) {
     canvas.width = packet.width;
@@ -148,6 +172,16 @@ function draw(packet) {
   }
   rgb565ToRgba(packet.payload, image.data);
   context.putImageData(image, 0, 0);
+  return true;
+}
+
+function draw(packet) {
+  const status = statusMessage(packet.flags);
+  if (status) {
+    setNotice(status, "error");
+    return;
+  }
+  if (!present(packet)) return;
   empty.hidden = true;
   canvas.hidden = false;
   if (packet.flags & FLAG_FALLBACK) {
@@ -156,6 +190,7 @@ function draw(packet) {
     setNotice(null);
   }
   shown += 1;
+  latencyJpeg = (packet.flags & FLAG_JPEG) !== 0;
   accumulateLatency(packet.timingsMs);
   const now = performance.now();
   if (now - windowStart >= 1000) {

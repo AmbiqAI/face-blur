@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 
 import {
   FLAG_CAMERA_DOWN,
+  FLAG_JPEG,
+  MAX_JPEG_BYTES,
   FLAG_MODEL_FAILED,
   FaceBlurSession,
   FrameParser,
@@ -48,11 +51,31 @@ test("parses a complete frame", () => {
   TIMING_FIELDS.forEach((name, i) => assert.equal(frame.timingsMs[name], i + 1.5, name));
   assert.equal(frame.timingsMs.inference, 5.5);
   assert.equal(frame.timingsMs.usbSend, 11.5);
+  assert.equal(frame.timingsMs.encode, 13.5);
+  assert.equal(frame.jpeg, false);
 });
 
-test("rejects the old FBV1 header", () => {
+test("parses a JPEG frame and checks its bounds and markers", () => {
+  const jpeg = new Uint8Array(readFileSync(new URL("./fixtures/camera/ov5640_0.jpg", import.meta.url)));
+  const [frame] = new FrameParser().feed(packet({ width: 320, height: 240, payload: jpeg, flags: FLAG_JPEG }));
+  assert.equal(frame.jpeg, true);
+  assert.deepEqual([...frame.payload], [...jpeg]);
+  const noMarkers = new FrameParser();
+  assert.deepEqual(noMarkers.feed(packet({ width: 320, height: 240, payload: new Uint8Array(64), flags: FLAG_JPEG })), []);
+  assert.equal(noMarkers.crcErrors, 1);
+  const big = new Uint8Array(MAX_JPEG_BYTES + 2);
+  big.set([0xff, 0xd8]);
+  big.set([0xff, 0xd9], big.length - 2);
+  const oversized = new FrameParser();
+  const bigPacket = packet({ width: 320, height: 240, payload: big, flags: FLAG_JPEG });
+  for (let i = 0; i < bigPacket.length; i += 16384) assert.deepEqual(oversized.feed(bigPacket.subarray(i, i + 16384)), []);
+  assert.ok(oversized.resyncs >= 1);
+  assert.deepEqual(new FrameParser().feed(packet({ width: 320, height: 240, payload: new Uint8Array(0), crc: 0, flags: FLAG_JPEG })), []);
+});
+
+test("rejects the old FBV2 header", () => {
   const data = packet();
-  new DataView(data.buffer).setUint32(0, 0x31564246, true);
+  new DataView(data.buffer).setUint32(0, 0x32564246, true);
   const parser = new FrameParser();
   assert.deepEqual(parser.feed(data), []);
   assert.ok(parser.resyncs >= 1);

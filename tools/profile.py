@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 FB_FIELDS = ["capture_wait_us", "transfer_us", "decode_us", "preprocess_us", "inference_us", "postprocess_us",
-             "blur_us", "process_us", "hook_cycles"]
+             "blur_us", "encode_us", "process_us", "hook_cycles"]
 FB_OPS = 32
 FB_BYTES = 8 + 8 * len(FB_FIELDS) + 8 * FB_OPS
 APP_FIELDS = ["loop_cycles", "next_cycles", "downsample_cycles", "crc_cycles", "pump_cycles", "pump_calls"]
@@ -137,12 +137,13 @@ def main():
     pump_total = cyc("pump_cycles")
     rows = [
         ("Camera wait (next frame)", us("capture_wait_us")),
-        ("JPEG decode -> 320x240 RGB565", us("decode_us")),
-        ("Frame -> 256x256 model input", us("preprocess_us")),
+        ("JPEG decode (pixels, or DCT coefficients)", us("decode_us")),
+        ("Model input preparation", us("preprocess_us")),
         ("Inference (all)", us("inference_us")),
         ("  of which op-boundary hooks", hook),
         ("Post-process (weights, components)", us("postprocess_us")),
         ("Blur", us("blur_us")),
+        ("JPEG re-encode (DCT builds)", us("encode_us")),
         ("Downsample to 160x120", cyc("downsample_cycles")),
         ("CRC32 of the sent frame", cyc("crc_cycles")),
         ("USB send pump (all calls)", pump_total),

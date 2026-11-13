@@ -1,15 +1,17 @@
 // WebUSB session and stream parser for the nsx-face-blur app. No DOM use, so it also runs under Node.
 export const USB_VENDOR_ID = 0xcafe;
 export const USB_PRODUCT_ID = 0x4013;
-export const WIRE_MAGIC = 0x32564246; // "FBV2"
-export const HEADER_BYTES = 72;
+export const WIRE_MAGIC = 0x33564246; // "FBV3"
+export const HEADER_BYTES = 76;
 // Per-stage timings (u32 microseconds) after the 24-byte identity part of the header, in wire order.
 export const TIMING_FIELDS = [
   "captureWait", "cameraTransfer", "decode", "preprocess", "inference", "postprocess", "blur",
-  "pipeline", "downsample", "crc", "usbSend", "framePeriod",
+  "pipeline", "downsample", "crc", "usbSend", "framePeriod", "encode",
 ];
 export const MAX_PAYLOAD_BYTES = 320 * 240 * 2;
+export const MAX_JPEG_BYTES = 64 * 1024;
 export const FLAG_FALLBACK = 0x01;
+export const FLAG_JPEG = 0x02;
 export const FLAG_CAMERA_DOWN = 0x40;
 export const FLAG_MODEL_FAILED = 0x80;
 
@@ -60,7 +62,11 @@ export class FrameParser {
       const width = view.getUint16(4, true);
       const height = view.getUint16(6, true);
       const size = view.getUint32(12, true);
-      if (size > MAX_PAYLOAD_BYTES || (size !== 0 && size !== width * height * 2)) {
+      const jpeg = (view.getUint8(23) & FLAG_JPEG) !== 0;
+      const sizeOk = jpeg
+        ? size >= 4 && size <= MAX_JPEG_BYTES && width > 0 && height > 0
+        : size <= MAX_PAYLOAD_BYTES && (size === 0 || size === width * height * 2);
+      if (!sizeOk) {
         offset += 4;
         this.resyncs += 1;
         continue;
@@ -69,6 +75,10 @@ export class FrameParser {
       const payload = this.buffer.slice(offset + HEADER_BYTES, offset + HEADER_BYTES + size);
       offset += HEADER_BYTES + size;
       if (size !== 0 && crc32(payload) !== view.getUint32(16, true)) {
+        this.crcErrors += 1;
+        continue;
+      }
+      if (jpeg && !(payload[0] === 0xff && payload[1] === 0xd8 && payload[size - 2] === 0xff && payload[size - 1] === 0xd9)) {
         this.crcErrors += 1;
         continue;
       }
@@ -84,6 +94,7 @@ export class FrameParser {
         deviceFps: view.getUint16(20, true) / 100,
         regions: view.getUint8(22),
         flags: view.getUint8(23),
+        jpeg,
         timingsMs,
       });
     }

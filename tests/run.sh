@@ -59,5 +59,21 @@ c++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=undefin
 "$OUT/face_blur_soft_test"
 "$OUT/face_blur_crc_test"
 
+cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -I"$SRC" "$SRC/jpeg_dct.c" \
+  tests/jpeg_dct_test.c -o "$OUT/jpeg_dct_test"
+"$OUT/jpeg_dct_test" tests/fixtures/camera/*.jpg
+
+# dct_mode against the stub runner, in its own copy so the quoted includes find the stub model_runner.h.
+DCTU="$OUT/dctunit"
+rm -rf "$DCTU"
+mkdir -p "$DCTU"
+cp "$SRC"/*.h "$SRC/dct_mode.cc" "$DCTU/"
+rm "$DCTU/model_runner.h" "$DCTU/fast_conv.h"
+cc -c -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -I"$SRC" "$SRC/jpeg_dct.c" -o "$OUT/jpeg_dct.o"
+c++ -std=c++17 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all \
+  -DNSX_FB_FAULT_INJECT=1 -DNSXV_CPU_MHZ=250 -Itests/stubs -I"$DCTU" \
+  "$DCTU/dct_mode.cc" tests/dct_mode_test.cc "$OUT/jpeg_dct.o" "$OUT/face_seg.o" -lm -o "$OUT/dct_mode_test"
+"$OUT/dct_mode_test" tests/fixtures/camera/ov5640_0.jpg tests/fixtures/camera/ov5640_1.jpg
+
 node --test tests/web_parser.test.mjs
-"$ROOT/tools/.venv/bin/python" -m pytest -q tests/test_view.py
+"$ROOT/tools/.venv/bin/python" -m pytest -q tests/test_view.py tests/test_jpegdct.py

@@ -6,6 +6,7 @@
 #include "camera_port.h"
 #include "cpu_clock.h"
 #include "crc32.h"
+#include "dct_mode.h"
 #include "face_mode.h"
 #include "model_runner.h"
 #include "nsx_core.h"
@@ -20,6 +21,9 @@
 #ifndef NSX_FB_TCM_ARENA
 #define NSX_FB_TCM_ARENA 0
 #endif
+#ifndef NSX_FB_DCT
+#define NSX_FB_DCT 0
+#endif
 
 extern "C" const uint8_t nsxv_embedded_model[];
 extern "C" const uint8_t nsxv_embedded_model_end[];
@@ -31,12 +35,13 @@ struct FbProfile {
     uint32_t op_count;          /* ops in the last invoke */
     uint64_t capture_wait_us;   /* waiting for the camera's next frame */
     uint64_t transfer_us;       /* last frame: SPI wire time of its camera batch (DMA, overlaps other work) */
-    uint64_t decode_us;         /* JPEG -> 320x240 RGB565 */
-    uint64_t preprocess_us;     /* frame -> model input */
+    uint64_t decode_us;         /* JPEG -> 320x240 RGB565, or entropy decode to coefficients (DCT builds) */
+    uint64_t preprocess_us;     /* frame or coefficients -> model input */
     uint64_t inference_us;      /* invoke, including the op-boundary hook */
     uint64_t postprocess_us;    /* weights / mask, grid, components */
     uint64_t blur_us;
-    uint64_t process_us;        /* decode through blur */
+    uint64_t encode_us;         /* DCT builds: entropy re-encode */
+    uint64_t process_us;        /* decode through blur (and re-encode) */
     uint64_t hook_cycles;       /* op-boundary hook (camera service + caller idle) inside invokes */
     uint64_t op_cycles[kProfileOps];
 };
@@ -143,7 +148,13 @@ extern "C" nsx_fb_status_t nsx_face_blur_default_config(nsx_fb_config_t *config)
         return NSX_FB_E_ARG;
     }
     const nsxv_face_blur_config_t d = face_mode_default_config();
+#if NSX_FB_DCT
+    /* face_blur_dct: weight 1 at p >= 0.50 (ramp from 0.20). WIDER val, INT8, face-parsing masks: whole face
+     * 0.37, half 0.88, 5 % of the frame blurred, 1 % off faces (0.20 would match v2's 9 % area). */
+    config->score_threshold = 0.50f;
+#else
     config->score_threshold = d.score_threshold;
+#endif
     config->dilate_px = d.reserved[0];
     config->strength = d.strength;
     config->drop_on_failure = false;
@@ -163,7 +174,11 @@ extern "C" nsx_fb_status_t nsx_face_blur_init(const nsx_fb_config_t *config) {
     c.strength = config->strength;
     c.fallback = config->drop_on_failure ? NSXV_FACE_FALLBACK_DROP : NSXV_FACE_FALLBACK_FULL_BLUR;
     char why[96] = {};
+#if NSX_FB_DCT
+    if (!dct_mode_configure(c.score_threshold, c.strength, config->drop_on_failure, why, sizeof(why))) {
+#else
     if (!face_mode_configure(c, why, sizeof(why))) {
+#endif
         nsx_printf("face blur config rejected: %s\r\n", why);
         return NSX_FB_E_ARG;
     }
@@ -177,7 +192,11 @@ extern "C" nsx_fb_status_t nsx_face_blur_init(const nsx_fb_config_t *config) {
         nsx_printf("face blur: model load failed: %s\r\n", g_runner.last_error());
         return NSX_FB_E_MODEL;
     }
+#if NSX_FB_DCT
+    if (!dct_mode_model_ok(g_runner, why, sizeof(why))) {
+#else
     if (!face_mode_model_ok(g_runner, why, sizeof(why))) {
+#endif
         nsx_printf("face blur: model rejected: %s\r\n", why);
         g_runner.unload();
         return NSX_FB_E_MODEL;
@@ -213,8 +232,25 @@ extern "C" nsx_fb_status_t nsx_face_blur_process(const uint8_t *jpeg, uint32_t j
     if (!g_initialized) {
         return NSX_FB_E_STATE;
     }
-    FaceModeResult result;
     const uint32_t start = cycles();
+#if NSX_FB_DCT
+    DctModeResult result;
+    if (!dct_mode_process(jpeg, jpeg_bytes, g_runner, invoke_model, &result)) {
+        return NSX_FB_E_DROPPED;
+    }
+    int slot = -1;
+    uint32_t out_bytes = 0u;
+    const uint8_t *out_jpeg = dct_mode_claim_send(&slot, &out_bytes);
+    if (out_jpeg == nullptr) {
+        return NSX_FB_E_DROPPED;
+    }
+    out->jpeg = out_jpeg;
+    out->jpeg_bytes = out_bytes;
+    out->regions = result.regions;
+    out->flags = NSX_FB_FLAG_SANITIZED | NSX_FB_FLAG_JPEG;
+    out->encode_us = result.timings.encode_us;
+#else
+    FaceModeResult result;
     if (!face_mode_process(jpeg, jpeg_bytes, g_runner, kNormalization, invoke_model, &result)) {
         return NSX_FB_E_DROPPED;
     }
@@ -224,10 +260,11 @@ extern "C" nsx_fb_status_t nsx_face_blur_process(const uint8_t *jpeg, uint32_t j
         return NSX_FB_E_DROPPED;
     }
     out->pixels = pixels;
-    out->width = NSX_FB_FRAME_WIDTH;
-    out->height = NSX_FB_FRAME_HEIGHT;
     out->regions = result.face_count;
     out->flags = NSX_FB_FLAG_SANITIZED;
+#endif
+    out->width = NSX_FB_FRAME_WIDTH;
+    out->height = NSX_FB_FRAME_HEIGHT;
     if ((result.flags & NSXV_FACE_FLAG_FALLBACK) != 0u) {
         out->flags |= NSX_FB_FLAG_FALLBACK;
     }
@@ -245,6 +282,9 @@ extern "C" nsx_fb_status_t nsx_face_blur_process(const uint8_t *jpeg, uint32_t j
     p.inference_us = p.inference_us + result.timings.inference_us;
     p.postprocess_us = p.postprocess_us + result.timings.postprocess_us;
     p.blur_us = p.blur_us + result.timings.blur_us;
+#if NSX_FB_DCT
+    p.encode_us = p.encode_us + result.timings.encode_us;
+#endif
     p.process_us = p.process_us + out->total_us;
     p.frames = p.frames + 1u;
     return NSX_FB_OK;
@@ -287,11 +327,17 @@ extern "C" nsx_fb_status_t nsx_face_blur_next(nsx_fb_frame_t *out) {
 }
 
 extern "C" nsx_fb_status_t nsx_face_blur_release(nsx_fb_frame_t *frame) {
-    if (frame == nullptr || frame->pixels == nullptr || frame->slot_ < 0) {
+    if (frame == nullptr || (frame->pixels == nullptr && frame->jpeg == nullptr) || frame->slot_ < 0) {
         return NSX_FB_E_ARG;
     }
+#if NSX_FB_DCT
+    dct_mode_release(frame->slot_);
+#else
     face_mode_release(frame->slot_);
+#endif
     frame->pixels = nullptr;
+    frame->jpeg = nullptr;
+    frame->jpeg_bytes = 0u;
     frame->slot_ = -1;
     return NSX_FB_OK;
 }
@@ -338,9 +384,15 @@ extern "C" nsx_fb_status_t nsx_face_blur_stats(nsx_fb_stats_t *stats) {
         return NSX_FB_E_ARG;
     }
     stats->frames = g_frames;
+#if NSX_FB_DCT
+    stats->dropped = dct_mode_dropped();
+    stats->fallbacks = dct_mode_fallbacks();
+    stats->inference_errors = dct_mode_inference_errors();
+#else
     stats->dropped = face_mode_dropped();
     stats->fallbacks = face_mode_fallbacks();
     stats->inference_errors = face_mode_inference_errors();
+#endif
     stats->camera_errors = g_camera_errors;
     stats->arena_used_bytes = g_runner.arena_used();
     stats->camera_bus_hz = camera_port_bus_hz();
