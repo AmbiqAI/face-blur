@@ -106,5 +106,5 @@ for SELFTEST in 0 1; do
 done
 "$AOT_PY" -I tests/check_v2_split.py
 
-node --test tests/web_parser.test.mjs tests/web_firmware.test.mjs
+node --test tests/web_parser.test.mjs tests/web_firmware.test.mjs tests/web_vendor.test.mjs
 "$ROOT/tools/.venv/bin/python" -m pytest -q tests/test_view.py tests/test_jpegdct.py tests/test_stage_firmware.py tests/test_power_capture.py
