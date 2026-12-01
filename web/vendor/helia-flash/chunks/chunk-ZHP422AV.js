@@ -30778,14 +30778,15 @@ var CmsisFlmRunner = class {
     return this.algorithmAddress + (offset - algorithm.imageBase) | 1;
   }
   /**
-   * The Ambiq flash algorithms call boot-ROM helpers. Apollo5 applications
+   * The Ambiq flash algorithms call boot-ROM helpers. Apollo5 and Apollo330 applications
    * power the ROM down after boot, so flashing a running application would
    * fault inside the algorithm; power it back up first.
    */
   async prepareTarget(deviceName) {
-    if (!deviceName.startsWith("AP5")) return;
-    const PWRCTRL_MEMPWREN = 1073877012;
-    const PWRCTRL_MEMPWRSTATUS = 1073877016;
+    const PWRCTRL_BASE = deviceName.startsWith("AP5") ? 1073876992 : deviceName.startsWith("AP3") ? 1073790976 : 0;
+    if (PWRCTRL_BASE === 0) return;
+    const PWRCTRL_MEMPWREN = PWRCTRL_BASE + 20;
+    const PWRCTRL_MEMPWRSTATUS = PWRCTRL_BASE + 24;
     const ROM_ENABLE = 1 << 5;
     const ROM_STATUS = 1 << 7;
     const enable = await readMem32(this.transport, PWRCTRL_MEMPWREN);
@@ -30796,6 +30797,32 @@ var CmsisFlmRunner = class {
       if ((await readMem32(this.transport, PWRCTRL_MEMPWRSTATUS) & ROM_STATUS) !== 0) return;
     }
     throw new Error("Boot ROM did not power up; cannot run the flash algorithm.");
+  }
+  /**
+   * Halt the core at reset, so the flash algorithm does not inherit the clocks, caches, MPU and running
+   * peripheral DMA of the application that was running.
+   */
+  async resetAndHalt() {
+    const REG_DEMCR = 3758157308;
+    const demcr = await readMem32(this.transport, REG_DEMCR);
+    await writeMem32(this.transport, REG_DEMCR, demcr | DEMCR_TRCENA | DEMCR_VC_CORERESET);
+    // The reset can take the debug port down with it; the write may not be acknowledged.
+    await writeMem32(this.transport, REG_AIRCR, AIRCR_VECTKEY | AIRCR_SYSRESETREQ).catch(() => void 0);
+    let lastError;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      try {
+        await switchToSwd(this.transport);
+        resetApCache();
+        configureApAddressing(await initDebugPort(this.transport));
+        if (!await isCoreHalted(this.transport)) await haltCore(this.transport, 500);
+        await writeMem32(this.transport, REG_DEMCR, demcr & ~DEMCR_VC_CORERESET);
+        return;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw new Error(`Could not halt the core after reset: ${lastError?.message ?? "unknown error"}`);
   }
   async loadAlgorithm(algorithm) {
     const image = Uint8Array.from(algorithm.image);
@@ -30864,6 +30891,7 @@ var CmsisFlmRunner = class {
     }
     onProgress?.("prepare", 0, `Preparing ${plan.device.name}`);
     await haltCore(this.transport, 2e3);
+    await this.resetAndHalt();
     await this.prepareTarget(plan.device.name);
     await this.loadAlgorithm(algorithm);
     if (await this.call(algorithm, algorithm.entry.init, [algorithm.flashStart, plan.device.clockHz, 1], algorithm.eraseTimeoutMs)) {
@@ -30906,8 +30934,12 @@ var CmsisFlmRunner = class {
     }
     const runAfter = plan.operations.some((operation) => operation.kind === "go");
     onProgress?.("reset", 100, runAfter ? "Resetting and running target" : "Resetting target");
-    await resetSystem(this.transport);
-    if (!runAfter) await haltCore(this.transport).catch(() => void 0);
+    // C_MASKINTS (set while the algorithm ran) survives SYSRESETREQ; clear it while halted so the
+    // application does not boot with its interrupts masked, then release the core from debug.
+    await writeMem32(this.transport, REG_DHCSR, DHCSR_DBGKEY | DHCSR_C_DEBUGEN | DHCSR_C_HALT);
+    await resetSystem(this.transport).catch(() => void 0);
+    if (runAfter) await writeMem32(this.transport, REG_DHCSR, DHCSR_DBGKEY).catch(() => void 0);
+    else await haltCore(this.transport).catch(() => void 0);
     onProgress?.("done", 100, "Flash verified");
     return { device: plan.device.name, verified: true, ranges: plan.ranges, bytesProgrammed: totalBytes };
   }

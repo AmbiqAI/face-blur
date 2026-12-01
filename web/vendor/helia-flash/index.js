@@ -4,7 +4,7 @@ import {
   listDevices,
   prepareFlash,
   prepareJLinkScript
-} from "./chunks/chunk-ZHP422AV.js";
+} from "./chunks/chunk-ZHP422AV.js?v=dev";
 export {
   HeliaFlashError,
   HeliaFlashSession,
