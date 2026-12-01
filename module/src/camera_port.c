@@ -99,7 +99,7 @@ static const camera_clock_t g_clock_ladder[] = {
 };
 #define CAMERA_CLOCK_COUNT \
     (sizeof(g_clock_ladder) / sizeof(g_clock_ladder[0]))
-#define CAMERA_REGISTER_CLOCK_MAX 2u /* 4MHz */
+#define CAMERA_REGISTER_CLOCK_MAX 0u /* 1MHz */
 #define CAMERA_BULK_CLOCK_DEFAULT 3u /* 6MHz, validated with a real frame */
 #define CAMERA_CLOCK_PROMOTE_AFTER 64u
 
