@@ -59,6 +59,13 @@ c++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=undefin
 "$OUT/face_blur_soft_test"
 "$OUT/face_blur_crc_test"
 
+# The DTCM weight pool at the 330P size (benefit rule needs > 16 KB) and disabled.
+for POOL in 110592 0; do
+  c++ -std=c++17 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -DNSX_FB_WEIGHT_POOL_BYTES=${POOL}u \
+    -I"$SRC" "$SRC/weight_pool.cc" tests/weight_pool_test.cc -o "$OUT/weight_pool_test_$POOL"
+  "$OUT/weight_pool_test_$POOL"
+done
+
 cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -I"$SRC" "$SRC/jpeg_dct.c" \
   tests/jpeg_dct_test.c -o "$OUT/jpeg_dct_test"
 "$OUT/jpeg_dct_test" tests/fixtures/camera/*.jpg

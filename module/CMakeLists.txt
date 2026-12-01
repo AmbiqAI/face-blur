@@ -51,6 +51,8 @@ endif()
 
 # DCT: blur in the JPEG domain (no pixel decode; the model reads DCT coefficients, frames leave as JPEG).
 option(NSX_FB_DCT "Blur in the JPEG DCT domain instead of decoding to pixels" ON)
+# Debug: reserve arena space so g_fast_dw_check (SWD) can compare the fast depthwise kernel with the stock one.
+option(NSX_FB_DW_CHECK "Reserve arena for the depthwise kernel comparison (debug)" OFF)
 if(NSX_FB_DCT)
     set(NSX_FB_MODEL "${CMAKE_CURRENT_LIST_DIR}/model/face_blur_dct_int8.tflite")
 else()
@@ -84,6 +86,7 @@ add_library(nsx_face_blur STATIC
     ${NSX_FB_SRC}/preprocess.cc
     ${NSX_FB_SRC}/model_runner.cc
     ${NSX_FB_SRC}/weight_stage.cc
+    ${NSX_FB_SRC}/weight_pool.cc
     ${NSX_FB_SRC}/fast_dwconv.cc
     ${NSX_FB_SRC}/fast_conv.cc
     ${NSX_FB_SRC}/nn_kernels.c
@@ -131,6 +134,7 @@ target_compile_definitions(nsx_face_blur PRIVATE
     CAMERA_NEWEST_FRAME=$<BOOL:${NSX_FB_CAMERA_NEWEST_FRAME}>
     NSX_FB_WEIGHT_POOL_BYTES=${NSX_FB_WEIGHT_POOL_BYTES}u
     NSX_FB_DW_TCM_SCRATCH_BYTES=${NSX_FB_DW_TCM_SCRATCH_BYTES}u
+    NSX_FB_DW_CHECK=$<BOOL:${NSX_FB_DW_CHECK}>
     NSX_FB_CAMERA_TCB_SRAM=${NSX_FB_CAMERA_TCB_SRAM}
     NSX_FB_MODEL_SIZE=${NSX_FB_MODEL_SIZE}u
     NSX_FB_MODEL_CRC32=${NSX_FB_MODEL_CRC32}u

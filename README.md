@@ -1,7 +1,7 @@
 # nsx-face-blur
 
-Standalone on-device face blurring for Ambiq boards, as one NSX module plus a small app and viewer. It has no model
-selector or web page: the app boots straight into capture, segmentation and blur, and only sanitized frames leave it.
+Standalone on-device face blurring for Ambiq boards, as one NSX module, a small app and a WebUSB viewer page. The app
+boots straight into capture, segmentation and blur (there is no model selector), and only sanitized frames leave it.
 
 Model: `face_blur_soft256_v2_int8.tflite` (334 KB, 37.9 M MACs, 256 px INT8). It outputs a 128x128 blur weight
 map: 1 on the face, fading out over a margin proportional to the face size. The firmware mixes blurred and original
@@ -20,8 +20,9 @@ WIDER val, 320x240 frames, faces >= 24 px, default threshold 0.35, scored agains
 | Blurred share of the frame | 9.2 % | 8.9 % |
 
 Against the older landmark-hull / ellipse outlines, which include more forehead, v2 scores 0.686 whole-face (v1 0.683).
-A lower `score_threshold` blurs more. A face the model misses still stays sharp. Apollo330P at 250 MHz: 78.9 ms
-inference, 10.6 fps end to end. Training: `face_softseg.py` in the faceBlur training tree.
+A lower `score_threshold` blurs more. A face the model misses still stays sharp. Apollo330P at 250 MHz
+(`-DNSX_FB_DCT=OFF`): 76.8 ms inference, 97 ms per frame, 10 fps streaming at 160x120. Training: `face_softseg.py` in the
+faceBlur training tree.
 
 ### JPEG-domain build (default on this branch, `-DNSX_FB_DCT=ON`)
 
@@ -42,7 +43,7 @@ builds the pixel pipeline above. Training: `face_dctseg.py` in the faceBlur trai
 | COCO val whole face | 0.881 | 0.873 |
 
 Apollo330P at 250 MHz: entropy decode and model input 4.7 ms, inference 74.5 ms, blur and re-encode 3 ms; 82 ms per
-frame, 12 fps streaming at 320x240 (v2 pixel path: 99 ms, 10 fps at 160x120 over USB).
+frame, 12 fps streaming at 320x240.
 
 | Path | What |
 |---|---|
@@ -50,6 +51,7 @@ frame, 12 fps streaming at 320x240 (v2 pixel path: 99 ms, 10 fps at 160x120 over
 | `app/` | Boots the pipeline and streams frames over USB |
 | `web/`, `tools/serve.py` | WebUSB viewer page |
 | `tools/view.py` | Headless USB check |
+| `tools/dw_check.py` | On-device check of the fast depthwise kernel against the stock one (`-DNSX_FB_DW_CHECK=ON` builds) |
 | `tests/run.sh` | Host tests |
 
 ## Boards
