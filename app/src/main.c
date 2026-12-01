@@ -307,11 +307,143 @@ static void print_stats(void) {
     }
 }
 
+#ifndef NSX_FB_BENCH_IMAGE
+#define NSX_FB_BENCH_IMAGE 0
+#endif
+
+#if NSX_FB_POWER_BENCH
+/*
+ * Power bench: no USB, no ITM/SWO. Frames are sanitized back to back and released at once; the pipeline stage is
+ * driven onto the power-monitor GPIOs (Apollo330P: GPIO 0 = bit 0, GPIO 1 = bit 1) for a Joulescope.
+ * g_app_profile still counts frames for an SWD read after the measurement window.
+ */
+static const nsx_power_config_t g_bench_power = {
+    .api = &nsx_power_V1_0_0,
+    .perf_mode = NSX_POWER_PERF_HIGH, /* HP2 is requested separately so its failure is visible */
+    .need_audadc = false,
+    .need_ssram = true,
+    .need_crypto = false,
+    .need_ble = false,
+    .need_usb = false,
+    .need_iom = !NSX_FB_BENCH_IMAGE, /* the image bench leaves the camera and its IOM off */
+    .need_uart = false,
+    .small_tcm = false,
+    .need_tempco = false,
+    .need_itm = false,
+    .need_xtal = false,
+    .spotmgr_collapse = true,
+};
+
+volatile uint32_t g_bench_status; /* 0 = running; otherwise NSX_FB_BENCH_E_* (read over SWD) */
+#define NSX_FB_BENCH_E_POWER 1u
+#define NSX_FB_BENCH_E_PERF 2u
+#define NSX_FB_BENCH_E_MONITOR 3u
+#define NSX_FB_BENCH_E_INIT 4u
+#define NSX_FB_BENCH_E_IMAGE 5u
+
+#if NSX_FB_BENCH_IMAGE
+/* A camera JPEG embedded at build time; copied to SRAM so the decoder reads it from where camera frames land. */
+extern const uint8_t nsx_fb_bench_image[];
+extern const uint8_t nsx_fb_bench_image_end[];
+static NSX_MEM_SRAM_BSS uint8_t g_bench_jpeg[16384] __attribute__((aligned(32)));
+static uint32_t g_bench_jpeg_bytes;
+volatile uint32_t g_bench_frame_errors; /* frames the pipeline rejected (read over SWD) */
+
+static bool bench_image_load(void) {
+    const uint32_t n = (uint32_t)(nsx_fb_bench_image_end - nsx_fb_bench_image);
+    if (n < 4u || n > sizeof(g_bench_jpeg) || nsx_fb_bench_image[0] != 0xFFu || nsx_fb_bench_image[1] != 0xD8u ||
+        nsx_fb_bench_image[n - 2u] != 0xFFu || nsx_fb_bench_image[n - 1u] != 0xD9u) {
+        return false;
+    }
+    memcpy(g_bench_jpeg, nsx_fb_bench_image, n);
+    g_bench_jpeg_bytes = n;
+    return true;
+}
+#endif
+
+static void bench_stage(uint8_t stage) {
+    nsx_power_monitor_set_state((nsx_power_monitor_state_t)(stage & 0x3u));
+}
+
+/* Fail closed: on any setup error the monitor GPIOs stay idle and no frame is processed. */
+__attribute__((noreturn)) static void power_bench_main(void) {
+    if (nsx_power_configure(&g_bench_power) != NSX_STATUS_SUCCESS) {
+        g_bench_status = NSX_FB_BENCH_E_POWER;
+    } else if (nsx_power_set_performance_mode(NSX_FB_PERF_MAX ? NSX_POWER_PERF_MAX : NSX_POWER_PERF_HIGH) !=
+               NSX_STATUS_SUCCESS) {
+        g_bench_status = NSX_FB_BENCH_E_PERF;
+    } else if (nsx_power_monitor_init() != NSX_STATUS_SUCCESS) {
+        g_bench_status = NSX_FB_BENCH_E_MONITOR;
+    }
+    nsx_fb_config_t config;
+    (void)nsx_face_blur_default_config(&config);
+    if (g_bench_status == 0u && nsx_face_blur_init(&config) != NSX_FB_OK) {
+        g_bench_status = NSX_FB_BENCH_E_INIT;
+    }
+#if NSX_FB_BENCH_IMAGE
+    if (g_bench_status == 0u && !bench_image_load()) {
+        g_bench_status = NSX_FB_BENCH_E_IMAGE;
+    }
+#endif
+    if (g_bench_status != 0u) {
+        while (true) {
+            __WFI();
+        }
+    }
+    nsx_face_blur_set_stage_hook(bench_stage);
+
+#if NSX_FB_BENCH_IMAGE
+    /* Fail closed: a frame the pipeline rejects is counted, and the stage pins never leave idle for it. */
+    while (true) {
+        nsx_fb_frame_t frame;
+        const uint32_t loop_start = cycles();
+        if (nsx_face_blur_process(g_bench_jpeg, g_bench_jpeg_bytes, &frame) == NSX_FB_OK) {
+            (void)nsx_face_blur_release(&frame);
+        } else {
+            g_bench_frame_errors = g_bench_frame_errors + 1u;
+        }
+        g_app_profile.loop_cycles = g_app_profile.loop_cycles + (cycles() - loop_start);
+        g_app_profile.loops = g_app_profile.loops + 1u;
+    }
+#else
+    bool camera_ok = nsx_face_blur_camera_start() == NSX_FB_OK;
+    uint32_t last_camera_try = nsx_face_blur_now_us();
+    while (true) {
+        if (!camera_ok) {
+            const uint32_t now = nsx_face_blur_now_us();
+            if (now - last_camera_try >= CAMERA_RETRY_US) {
+                last_camera_try = now;
+                camera_ok = nsx_face_blur_camera_start() == NSX_FB_OK;
+            }
+            continue;
+        }
+        nsx_fb_frame_t frame;
+        const uint32_t loop_start = cycles();
+        const nsx_fb_status_t status = nsx_face_blur_next(&frame);
+        const uint32_t next_cycles = cycles() - loop_start;
+        if (status == NSX_FB_E_CAMERA) {
+            camera_ok = nsx_face_blur_camera_ready();
+            continue;
+        }
+        if (status == NSX_FB_OK) {
+            (void)nsx_face_blur_release(&frame);
+        }
+        g_app_profile.next_cycles = g_app_profile.next_cycles + next_cycles;
+        g_app_profile.loop_cycles = g_app_profile.loop_cycles + (cycles() - loop_start);
+        g_app_profile.loops = g_app_profile.loops + 1u;
+    }
+#endif
+}
+#endif
+
 int main(void) {
     nsx_core_config_t core = {.api = &nsx_core_V1_0_0};
     (void)nsx_core_init(&core);
     __enable_irq();
     (void)nsx_cache_enable();
+#if NSX_FB_POWER_BENCH
+    power_bench_main();
+#endif
     nsx_itm_printf_enable();
 
     if (nsx_power_configure(&nsx_power_all_on) != NSX_STATUS_SUCCESS ||
