@@ -1,0 +1,44 @@
+face-blur License Agreement
+==========================================
+
+Copyright (c) 2026 Ambiq AI. All rights reserved.
+
+1. License Grant
+   Ambiq ("Licensor") hereby grants you a non-exclusive, non-transferable, worldwide,
+   royalty-free license to use, reproduce, modify and distribute the source code,
+   firmware, models, web page, scripts and documentation in this repository
+   ("Software") **solely** on or for Ambiq hardware products that incorporate
+   Ambiq sub-threshold power optimized technology ("Ambiq Hardware").
+
+2. Restrictions
+   - The Software may **only** be deployed, executed or otherwise used on Ambiq Hardware.
+   - Any use of the Software on non-Ambiq hardware is strictly prohibited.
+   - You may not sublicense, rent, lease or lend the Software.
+
+3. Other Licenses
+   Files and directories that carry their own license are governed by that license
+   and not by this Agreement: module/third_party/arducam/ (MIT),
+   module/third_party/jpegdec/ (Apache-2.0) and web/vendor/helia-flash/ (Apache-2.0).
+   The generated code in module/aot/face_blur_dct_aot/ and module/aot/face_blur_v2_aot/
+   is governed by the heliaAOT License Agreement in each directory. The models in
+   module/model/ are further restricted to non-commercial research use (see README.md).
+
+4. Ownership
+   The Software is and shall remain the exclusive property of Licensor. All
+   rights not expressly granted herein are reserved by Licensor.
+
+5. Warranty Disclaimer
+   THE SOFTWARE IS PROVIDED "AS IS" AND LICENSOR DISCLAIMS ALL WARRANTIES,
+   EXPRESS OR IMPLIED, INCLUDING, WITHOUT LIMITATION, ANY IMPLIED WARRANTIES
+   OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT.
+
+6. Limitation of Liability
+   IN NO EVENT SHALL LICENSOR BE LIABLE FOR ANY INDIRECT, INCIDENTAL,
+   SPECIAL, OR CONSEQUENTIAL DAMAGES, OR DAMAGES FOR LOSS OF PROFITS,
+   REVENUE, DATA OR USE, INCURRED BY YOU OR ANY THIRD PARTY,
+   WHETHER IN AN ACTION IN CONTRACT OR TORT, ARISING FROM YOUR ACCESS TO,
+   OR USE OF, THE SOFTWARE.
+
+7. Governing Law
+   This Agreement shall be governed by and construed in accordance with the laws
+   of the State of Texas, USA, without regard to its conflict of laws principles.

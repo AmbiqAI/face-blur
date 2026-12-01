@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: BSD-3-Clause */
+/* SPDX-License-Identifier: LicenseRef-Ambiq-Hardware-Only */
 /*
  * Standalone face blur: boots straight into capture -> segment -> blur and
  * streams only sanitized frames over WebUSB to web/index.html. The pipeline keeps
