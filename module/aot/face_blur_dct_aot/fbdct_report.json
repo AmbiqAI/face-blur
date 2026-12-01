@@ -1,0 +1,3104 @@
+{
+  "constant_placement": {
+    "cold_source": "MRAM",
+    "constant_bytes_in_tcm": 40960,
+    "constant_bytes_outside_tcm": {
+      "MRAM": 157316
+    },
+    "dtcm_budget_bytes": 122880,
+    "dtcm_free_bytes": 0,
+    "id_specific_constant_rules": 1,
+    "residency_requests": 3
+  },
+  "folded_variables": [],
+  "fp16_overflow": [],
+  "hints": [],
+  "kernel_calls": {
+    "calls": [
+      {
+        "operator_ids": [
+          "0:model/tf.concat/concat"
+        ],
+        "symbol": "arm_concatenation_s8"
+      },
+      {
+        "operator_ids": [
+          "0:model/tf.nn.relu6/Relu6;model/tf.math.add/Add;model/tf.nn.convolution/convolution;Const_441",
+          "0:model/tf.nn.relu6_2/Relu6;model/tf.math.add_2/Add;model/tf.nn.convolution_1/convolution;Const_40",
+          "0:model/tf.nn.relu6_4/Relu6;model/tf.math.add_4/Add;model/tf.nn.convolution_2/convolution;Const_35",
+          "0:model/tf.nn.relu6_6/Relu6;model/tf.math.add_6/Add;model/tf.nn.convolution_3/convolution;Const_31",
+          "0:model/tf.nn.relu6_8/Relu6;model/tf.math.add_8/Add;model/tf.nn.convolution_4/convolution;Const_27",
+          "0:model/tf.nn.relu6_10/Relu6;model/tf.math.add_10/Add;model/tf.nn.convolution_5/convolution;Const_22",
+          "0:model/tf.nn.relu6_12/Relu6;model/tf.math.add_12/Add;model/tf.nn.convolution_6/convolution;Const_18",
+          "0:model/tf.nn.relu6_13/Relu6;model/tf.math.add_13/Add;model/tf.nn.convolution_7/convolution;Const_16",
+          "0:model/tf.nn.relu6_14/Relu6;model/tf.math.add_14/Add;model/tf.nn.convolution_8/convolution;Const_14",
+          "0:model/tf.nn.relu6_16/Relu6;model/tf.math.add_16/Add;model/tf.nn.convolution_9/convolution;Const_10",
+          "0:model/tf.nn.relu6_17/Relu6;model/tf.math.add_17/Add;model/tf.nn.convolution_10/convolution;Const_8",
+          "0:model/tf.nn.relu6_18/Relu6;model/tf.math.add_18/Add;model/tf.nn.convolution_11/convolution;Const_6",
+          "0:model/tf.nn.relu6_20/Relu6;model/tf.math.add_20/Add;model/tf.nn.convolution_12/convolution;Const_2",
+          "0:PartitionedCall:0"
+        ],
+        "symbol": "arm_convolve_1x1_s8_fast"
+      },
+      {
+        "operator_ids": [
+          "0:model/tf.nn.depth_to_space/DepthToSpace",
+          "0:model/tf.nn.depth_to_space_1/DepthToSpace"
+        ],
+        "symbol": "arm_depth_to_space_s8"
+      },
+      {
+        "operator_ids": [
+          "0:model/tf.nn.relu6_1/Relu6;model/tf.math.add_1/Add;model/tf.compat.v1.nn.depthwise_conv2d/depthwise;Const_42",
+          "0:model/tf.nn.relu6_3/Relu6;model/tf.math.add_3/Add;model/tf.compat.v1.nn.depthwise_conv2d_1/depthwise;model/tf.compat.v1.pad/Pad;Const_37",
+          "0:model/tf.nn.relu6_5/Relu6;model/tf.math.add_5/Add;model/tf.compat.v1.nn.depthwise_conv2d_2/depthwise;Const_33",
+          "0:model/tf.nn.relu6_7/Relu6;model/tf.math.add_7/Add;model/tf.compat.v1.nn.depthwise_conv2d_3/depthwise;Const_29",
+          "0:model/tf.nn.relu6_9/Relu6;model/tf.math.add_9/Add;model/tf.compat.v1.nn.depthwise_conv2d_4/depthwise;model/tf.compat.v1.pad_1/Pad;Const_24",
+          "0:model/tf.nn.relu6_11/Relu6;model/tf.math.add_11/Add;model/tf.compat.v1.nn.depthwise_conv2d_5/depthwise;Const_20",
+          "0:model/tf.nn.relu6_15/Relu6;model/tf.math.add_15/Add;model/tf.compat.v1.nn.depthwise_conv2d_6/depthwise;Const_12",
+          "0:model/tf.nn.relu6_19/Relu6;model/tf.math.add_19/Add;model/tf.compat.v1.nn.depthwise_conv2d_7/depthwise;Const_4"
+        ],
+        "symbol": "arm_depthwise_conv_s8_opt_3x3"
+      }
+    ],
+    "unrecorded_operator_ids": []
+  },
+  "measurements": {
+    "accumulation": [],
+    "allow_approximate": [],
+    "constant_placement": [],
+    "goal": [],
+    "kernel": []
+  },
+  "operators": [
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 320,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/0/2112"
+          ],
+          "bytes": 2112,
+          "fixed": null,
+          "id": "44",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/2112/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_0_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/2240/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_0_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/2368/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_0_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6/Relu6;model/tf.math.add/Add;model/tf.nn.convolution/convolution;Const_441",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 2703360
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_depthwise_conv_s8_opt_3x3",
+          "local_scratch_bytes": 4304,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt_channelwise",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/2496/288"
+          ],
+          "bytes": 288,
+          "fixed": null,
+          "id": "42",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/2784/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "depthwise_conv_2d_1_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/2912/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "depthwise_conv_2d_1_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/3040/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "depthwise_conv_2d_1_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_depthwise_conv_s8_opt_3x3",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_1/Relu6;model/tf.math.add_1/Add;model/tf.compat.v1.nn.depthwise_conv2d/depthwise;Const_42",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": true,
+          "approximate": [],
+          "reason": null,
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 368640
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 128,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/3168/2048"
+          ],
+          "bytes": 2048,
+          "fixed": null,
+          "id": "40",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/5216/256"
+          ],
+          "bytes": 256,
+          "fixed": null,
+          "id": "conv_2d_2_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/5472/256"
+          ],
+          "bytes": 256,
+          "fixed": null,
+          "id": "conv_2d_2_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/5728/256"
+          ],
+          "bytes": 256,
+          "fixed": null,
+          "id": "conv_2d_2_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_2/Relu6;model/tf.math.add_2/Add;model/tf.nn.convolution_1/convolution;Const_40",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 2621440
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_depthwise_conv_s8_opt_3x3",
+          "local_scratch_bytes": 5584,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt_channelwise",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/5984/576"
+          ],
+          "bytes": 576,
+          "fixed": null,
+          "id": "38",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/6560/256"
+          ],
+          "bytes": 256,
+          "fixed": null,
+          "id": "depthwise_conv_2d_3_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/6816/256"
+          ],
+          "bytes": 256,
+          "fixed": null,
+          "id": "depthwise_conv_2d_3_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/7072/256"
+          ],
+          "bytes": 256,
+          "fixed": null,
+          "id": "depthwise_conv_2d_3_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_depthwise_conv_s8_opt_3x3",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_3/Relu6;model/tf.math.add_3/Add;model/tf.compat.v1.nn.depthwise_conv2d_1/depthwise;model/tf.compat.v1.pad/Pad;Const_37",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": true,
+          "approximate": [],
+          "reason": null,
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 184320
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 256,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/2/0/8192"
+          ],
+          "bytes": 8192,
+          "fixed": null,
+          "id": "36",
+          "reason": "pinned",
+          "stageable": false,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/7328/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_4_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/7840/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_4_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/8352/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_4_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_4/Relu6;model/tf.math.add_4/Add;model/tf.nn.convolution_2/convolution;Const_35",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 2621440
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_depthwise_conv_s8_opt_3x3",
+          "local_scratch_bytes": 5584,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt_channelwise",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/8864/1152"
+          ],
+          "bytes": 1152,
+          "fixed": null,
+          "id": "34",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/10016/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "depthwise_conv_2d_5_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/10528/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "depthwise_conv_2d_5_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/11040/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "depthwise_conv_2d_5_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_depthwise_conv_s8_opt_3x3",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_5/Relu6;model/tf.math.add_5/Add;model/tf.compat.v1.nn.depthwise_conv2d_2/depthwise;Const_33",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": true,
+          "approximate": [],
+          "reason": null,
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 368640
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 512,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/2/8192/16384"
+          ],
+          "bytes": 16384,
+          "fixed": null,
+          "id": "32",
+          "reason": "pinned",
+          "stageable": false,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/11552/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_6_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/12064/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_6_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/12576/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_6_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_6/Relu6;model/tf.math.add_6/Add;model/tf.nn.convolution_3/convolution;Const_31",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 5242880
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_depthwise_conv_s8_opt_3x3",
+          "local_scratch_bytes": 5584,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt_channelwise",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/13088/1152"
+          ],
+          "bytes": 1152,
+          "fixed": null,
+          "id": "30",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/14240/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "depthwise_conv_2d_7_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/14752/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "depthwise_conv_2d_7_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/15264/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "depthwise_conv_2d_7_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_depthwise_conv_s8_opt_3x3",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_7/Relu6;model/tf.math.add_7/Add;model/tf.compat.v1.nn.depthwise_conv2d_3/depthwise;Const_29",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": true,
+          "approximate": [],
+          "reason": null,
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 368640
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 512,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/2/24576/16384"
+          ],
+          "bytes": 16384,
+          "fixed": null,
+          "id": "28",
+          "reason": "pinned",
+          "stageable": false,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/15776/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_8_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/16288/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_8_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/16800/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_8_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_8/Relu6;model/tf.math.add_8/Add;model/tf.nn.convolution_4/convolution;Const_27",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 5242880
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_depthwise_conv_s8_opt_3x3",
+          "local_scratch_bytes": 5584,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt_channelwise",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/17312/1152"
+          ],
+          "bytes": 1152,
+          "fixed": null,
+          "id": "26",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/18464/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "depthwise_conv_2d_9_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/18976/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "depthwise_conv_2d_9_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/19488/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "depthwise_conv_2d_9_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_depthwise_conv_s8_opt_3x3",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_9/Relu6;model/tf.math.add_9/Add;model/tf.compat.v1.nn.depthwise_conv2d_4/depthwise;model/tf.compat.v1.pad_1/Pad;Const_24",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": true,
+          "approximate": [],
+          "reason": null,
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 92160
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 512,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/20000/32768"
+          ],
+          "bytes": 32768,
+          "fixed": null,
+          "id": "24",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/52768/1024"
+          ],
+          "bytes": 1024,
+          "fixed": null,
+          "id": "conv_2d_10_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/53792/1024"
+          ],
+          "bytes": 1024,
+          "fixed": null,
+          "id": "conv_2d_10_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/54816/1024"
+          ],
+          "bytes": 1024,
+          "fixed": null,
+          "id": "conv_2d_10_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_10/Relu6;model/tf.math.add_10/Add;model/tf.nn.convolution_5/convolution;Const_22",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 2621440
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_depthwise_conv_s8_opt_3x3",
+          "local_scratch_bytes": 5584,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt_channelwise",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/55840/2304"
+          ],
+          "bytes": 2304,
+          "fixed": null,
+          "id": "22",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/58144/1024"
+          ],
+          "bytes": 1024,
+          "fixed": null,
+          "id": "depthwise_conv_2d_11_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/59168/1024"
+          ],
+          "bytes": 1024,
+          "fixed": null,
+          "id": "depthwise_conv_2d_11_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/60192/1024"
+          ],
+          "bytes": 1024,
+          "fixed": null,
+          "id": "depthwise_conv_2d_11_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_depthwise_conv_s8_opt_3x3",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_11/Relu6;model/tf.math.add_11/Add;model/tf.compat.v1.nn.depthwise_conv2d_5/depthwise;Const_20",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": true,
+          "approximate": [],
+          "reason": null,
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 184320
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 1024,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/61216/65536"
+          ],
+          "bytes": 65536,
+          "fixed": null,
+          "id": "20",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/126752/1024"
+          ],
+          "bytes": 1024,
+          "fixed": null,
+          "id": "conv_2d_12_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/127776/1024"
+          ],
+          "bytes": 1024,
+          "fixed": null,
+          "id": "conv_2d_12_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/128800/1024"
+          ],
+          "bytes": 1024,
+          "fixed": null,
+          "id": "conv_2d_12_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_12/Relu6;model/tf.math.add_12/Add;model/tf.nn.convolution_6/convolution;Const_18",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 5242880
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 1024,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/129824/8192"
+          ],
+          "bytes": 8192,
+          "fixed": null,
+          "id": "18",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/138016/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_13_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/138144/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_13_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/138272/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_13_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_13/Relu6;model/tf.math.add_13/Add;model/tf.nn.convolution_7/convolution;Const_16",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 655360
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 128,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/138400/4096"
+          ],
+          "bytes": 4096,
+          "fixed": null,
+          "id": "16",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/142496/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_14_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/143008/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_14_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/143520/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_14_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_14/Relu6;model/tf.math.add_14/Add;model/tf.nn.convolution_8/convolution;Const_14",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 327680
+    },
+    {
+      "candidates": null,
+      "constants": [],
+      "entry": null,
+      "entry_source": null,
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.depth_to_space/DepthToSpace",
+      "knobs": {},
+      "macs": 0
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_depthwise_conv_s8_opt_3x3",
+          "local_scratch_bytes": 3664,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt_channelwise",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/144032/288"
+          ],
+          "bytes": 288,
+          "fixed": null,
+          "id": "14",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/144320/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "depthwise_conv_2d_16_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/144448/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "depthwise_conv_2d_16_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/144576/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "depthwise_conv_2d_16_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_depthwise_conv_s8_opt_3x3",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_15/Relu6;model/tf.math.add_15/Add;model/tf.compat.v1.nn.depthwise_conv2d_6/depthwise;Const_12",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": true,
+          "approximate": [],
+          "reason": null,
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 92160
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 128,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/144704/1024"
+          ],
+          "bytes": 1024,
+          "fixed": null,
+          "id": "12",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/145728/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_17_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/145856/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_17_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/145984/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_17_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_16/Relu6;model/tf.math.add_16/Add;model/tf.nn.convolution_9/convolution;Const_10",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 327680
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 128,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/146112/4096"
+          ],
+          "bytes": 4096,
+          "fixed": null,
+          "id": "10",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/150208/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_18_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/150720/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_18_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/151232/512"
+          ],
+          "bytes": 512,
+          "fixed": null,
+          "id": "conv_2d_18_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_17/Relu6;model/tf.math.add_17/Add;model/tf.nn.convolution_10/convolution;Const_8",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 1310720
+    },
+    {
+      "candidates": null,
+      "constants": [],
+      "entry": null,
+      "entry_source": null,
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.depth_to_space_1/DepthToSpace",
+      "knobs": {},
+      "macs": 0
+    },
+    {
+      "candidates": null,
+      "constants": [],
+      "entry": null,
+      "entry_source": null,
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.concat/concat",
+      "knobs": {},
+      "macs": 0
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 384,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/151744/3072"
+          ],
+          "bytes": 3072,
+          "fixed": null,
+          "id": "8",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/154816/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_21_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/154944/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_21_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/155072/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_21_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_18/Relu6;model/tf.math.add_18/Add;model/tf.nn.convolution_11/convolution;Const_6",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 3932160
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_depthwise_conv_s8_opt_3x3",
+          "local_scratch_bytes": 4304,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt_channelwise",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8_opt",
+          "local_scratch_bytes": 4464,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_depthwise_conv_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/155200/288"
+          ],
+          "bytes": 288,
+          "fixed": null,
+          "id": "6",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/155488/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "depthwise_conv_2d_22_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/155616/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "depthwise_conv_2d_22_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/155744/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "depthwise_conv_2d_22_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_depthwise_conv_s8_opt_3x3",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_19/Relu6;model/tf.math.add_19/Add;model/tf.compat.v1.nn.depthwise_conv2d_7/depthwise;Const_4",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": true,
+          "approximate": [],
+          "reason": null,
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 368640
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 128,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/155872/1024"
+          ],
+          "bytes": 1024,
+          "fixed": null,
+          "id": "4",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/156896/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_23_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/157024/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_23_multiplier",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/157152/128"
+          ],
+          "bytes": 128,
+          "fixed": null,
+          "id": "conv_2d_23_shift",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:model/tf.nn.relu6_20/Relu6;model/tf.math.add_20/Add;model/tf.nn.convolution_12/convolution;Const_2",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 1310720
+    },
+    {
+      "candidates": [
+        {
+          "entry": "arm_convolve_1x1_s8_fast",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_1x1_s8",
+          "local_scratch_bytes": 0,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        },
+        {
+          "entry": "arm_convolve_s8",
+          "local_scratch_bytes": 128,
+          "requantization_requirement": "any",
+          "shared_weight_group_bytes": null,
+          "weight_layout": "standard"
+        }
+      ],
+      "constants": [
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/157280/32"
+          ],
+          "bytes": 32,
+          "fixed": null,
+          "id": "2",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        },
+        {
+          "alignment": 16,
+          "allocation_ids": [
+            "slice/3/157312/4"
+          ],
+          "bytes": 4,
+          "fixed": null,
+          "id": "conv_2d_24_weight_sum",
+          "reason": null,
+          "stageable": true,
+          "storage_id": null
+        }
+      ],
+      "entry": "arm_convolve_1x1_s8_fast",
+      "entry_source": "backend",
+      "execution": [
+        {
+          "boundary": "cpu_call",
+          "phase": "init",
+          "provider": "cpu"
+        },
+        {
+          "boundary": "cpu_call",
+          "phase": "run",
+          "provider": "cpu"
+        }
+      ],
+      "id": "0:PartitionedCall:0",
+      "knobs": {
+        "kernel": {
+          "alternatives": [
+            "generic"
+          ],
+          "applicable": false,
+          "approximate": [],
+          "reason": "no specialized entry applies to this shape on this target",
+          "resolved_by": "auto_table",
+          "source": "default",
+          "value": "specialized"
+        }
+      },
+      "macs": 40960
+    }
+  ],
+  "pieces": [],
+  "placement": {
+    "allocations": [
+      {
+        "bytes": 2112,
+        "id": "slice/3/0/2112",
+        "memory": "MRAM",
+        "offset": 0,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/2240/128",
+        "memory": "MRAM",
+        "offset": 2240,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/2368/128",
+        "memory": "MRAM",
+        "offset": 2368,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/2112/128",
+        "memory": "MRAM",
+        "offset": 2112,
+        "region_id": 3
+      },
+      {
+        "bytes": 288,
+        "id": "slice/3/2496/288",
+        "memory": "MRAM",
+        "offset": 2496,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/2912/128",
+        "memory": "MRAM",
+        "offset": 2912,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/3040/128",
+        "memory": "MRAM",
+        "offset": 3040,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/2784/128",
+        "memory": "MRAM",
+        "offset": 2784,
+        "region_id": 3
+      },
+      {
+        "bytes": 2048,
+        "id": "slice/3/3168/2048",
+        "memory": "MRAM",
+        "offset": 3168,
+        "region_id": 3
+      },
+      {
+        "bytes": 256,
+        "id": "slice/3/5472/256",
+        "memory": "MRAM",
+        "offset": 5472,
+        "region_id": 3
+      },
+      {
+        "bytes": 256,
+        "id": "slice/3/5728/256",
+        "memory": "MRAM",
+        "offset": 5728,
+        "region_id": 3
+      },
+      {
+        "bytes": 256,
+        "id": "slice/3/5216/256",
+        "memory": "MRAM",
+        "offset": 5216,
+        "region_id": 3
+      },
+      {
+        "bytes": 576,
+        "id": "slice/3/5984/576",
+        "memory": "MRAM",
+        "offset": 5984,
+        "region_id": 3
+      },
+      {
+        "bytes": 256,
+        "id": "slice/3/6816/256",
+        "memory": "MRAM",
+        "offset": 6816,
+        "region_id": 3
+      },
+      {
+        "bytes": 256,
+        "id": "slice/3/7072/256",
+        "memory": "MRAM",
+        "offset": 7072,
+        "region_id": 3
+      },
+      {
+        "bytes": 256,
+        "id": "slice/3/6560/256",
+        "memory": "MRAM",
+        "offset": 6560,
+        "region_id": 3
+      },
+      {
+        "bytes": 8192,
+        "id": "slice/2/0/8192",
+        "memory": "DTCM",
+        "offset": 0,
+        "region_id": 2
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/7840/512",
+        "memory": "MRAM",
+        "offset": 7840,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/8352/512",
+        "memory": "MRAM",
+        "offset": 8352,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/7328/512",
+        "memory": "MRAM",
+        "offset": 7328,
+        "region_id": 3
+      },
+      {
+        "bytes": 1152,
+        "id": "slice/3/8864/1152",
+        "memory": "MRAM",
+        "offset": 8864,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/10528/512",
+        "memory": "MRAM",
+        "offset": 10528,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/11040/512",
+        "memory": "MRAM",
+        "offset": 11040,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/10016/512",
+        "memory": "MRAM",
+        "offset": 10016,
+        "region_id": 3
+      },
+      {
+        "bytes": 16384,
+        "id": "slice/2/8192/16384",
+        "memory": "DTCM",
+        "offset": 8192,
+        "region_id": 2
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/12064/512",
+        "memory": "MRAM",
+        "offset": 12064,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/12576/512",
+        "memory": "MRAM",
+        "offset": 12576,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/11552/512",
+        "memory": "MRAM",
+        "offset": 11552,
+        "region_id": 3
+      },
+      {
+        "bytes": 1152,
+        "id": "slice/3/13088/1152",
+        "memory": "MRAM",
+        "offset": 13088,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/14752/512",
+        "memory": "MRAM",
+        "offset": 14752,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/15264/512",
+        "memory": "MRAM",
+        "offset": 15264,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/14240/512",
+        "memory": "MRAM",
+        "offset": 14240,
+        "region_id": 3
+      },
+      {
+        "bytes": 16384,
+        "id": "slice/2/24576/16384",
+        "memory": "DTCM",
+        "offset": 24576,
+        "region_id": 2
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/16288/512",
+        "memory": "MRAM",
+        "offset": 16288,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/16800/512",
+        "memory": "MRAM",
+        "offset": 16800,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/15776/512",
+        "memory": "MRAM",
+        "offset": 15776,
+        "region_id": 3
+      },
+      {
+        "bytes": 1152,
+        "id": "slice/3/17312/1152",
+        "memory": "MRAM",
+        "offset": 17312,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/18976/512",
+        "memory": "MRAM",
+        "offset": 18976,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/19488/512",
+        "memory": "MRAM",
+        "offset": 19488,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/18464/512",
+        "memory": "MRAM",
+        "offset": 18464,
+        "region_id": 3
+      },
+      {
+        "bytes": 32768,
+        "id": "slice/3/20000/32768",
+        "memory": "MRAM",
+        "offset": 20000,
+        "region_id": 3
+      },
+      {
+        "bytes": 1024,
+        "id": "slice/3/53792/1024",
+        "memory": "MRAM",
+        "offset": 53792,
+        "region_id": 3
+      },
+      {
+        "bytes": 1024,
+        "id": "slice/3/54816/1024",
+        "memory": "MRAM",
+        "offset": 54816,
+        "region_id": 3
+      },
+      {
+        "bytes": 1024,
+        "id": "slice/3/52768/1024",
+        "memory": "MRAM",
+        "offset": 52768,
+        "region_id": 3
+      },
+      {
+        "bytes": 2304,
+        "id": "slice/3/55840/2304",
+        "memory": "MRAM",
+        "offset": 55840,
+        "region_id": 3
+      },
+      {
+        "bytes": 1024,
+        "id": "slice/3/59168/1024",
+        "memory": "MRAM",
+        "offset": 59168,
+        "region_id": 3
+      },
+      {
+        "bytes": 1024,
+        "id": "slice/3/60192/1024",
+        "memory": "MRAM",
+        "offset": 60192,
+        "region_id": 3
+      },
+      {
+        "bytes": 1024,
+        "id": "slice/3/58144/1024",
+        "memory": "MRAM",
+        "offset": 58144,
+        "region_id": 3
+      },
+      {
+        "bytes": 65536,
+        "id": "slice/3/61216/65536",
+        "memory": "MRAM",
+        "offset": 61216,
+        "region_id": 3
+      },
+      {
+        "bytes": 1024,
+        "id": "slice/3/127776/1024",
+        "memory": "MRAM",
+        "offset": 127776,
+        "region_id": 3
+      },
+      {
+        "bytes": 1024,
+        "id": "slice/3/128800/1024",
+        "memory": "MRAM",
+        "offset": 128800,
+        "region_id": 3
+      },
+      {
+        "bytes": 1024,
+        "id": "slice/3/126752/1024",
+        "memory": "MRAM",
+        "offset": 126752,
+        "region_id": 3
+      },
+      {
+        "bytes": 8192,
+        "id": "slice/3/129824/8192",
+        "memory": "MRAM",
+        "offset": 129824,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/138144/128",
+        "memory": "MRAM",
+        "offset": 138144,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/138272/128",
+        "memory": "MRAM",
+        "offset": 138272,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/138016/128",
+        "memory": "MRAM",
+        "offset": 138016,
+        "region_id": 3
+      },
+      {
+        "bytes": 4096,
+        "id": "slice/3/138400/4096",
+        "memory": "MRAM",
+        "offset": 138400,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/143008/512",
+        "memory": "MRAM",
+        "offset": 143008,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/143520/512",
+        "memory": "MRAM",
+        "offset": 143520,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/142496/512",
+        "memory": "MRAM",
+        "offset": 142496,
+        "region_id": 3
+      },
+      {
+        "bytes": 288,
+        "id": "slice/3/144032/288",
+        "memory": "MRAM",
+        "offset": 144032,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/144448/128",
+        "memory": "MRAM",
+        "offset": 144448,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/144576/128",
+        "memory": "MRAM",
+        "offset": 144576,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/144320/128",
+        "memory": "MRAM",
+        "offset": 144320,
+        "region_id": 3
+      },
+      {
+        "bytes": 1024,
+        "id": "slice/3/144704/1024",
+        "memory": "MRAM",
+        "offset": 144704,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/145856/128",
+        "memory": "MRAM",
+        "offset": 145856,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/145984/128",
+        "memory": "MRAM",
+        "offset": 145984,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/145728/128",
+        "memory": "MRAM",
+        "offset": 145728,
+        "region_id": 3
+      },
+      {
+        "bytes": 4096,
+        "id": "slice/3/146112/4096",
+        "memory": "MRAM",
+        "offset": 146112,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/150720/512",
+        "memory": "MRAM",
+        "offset": 150720,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/151232/512",
+        "memory": "MRAM",
+        "offset": 151232,
+        "region_id": 3
+      },
+      {
+        "bytes": 512,
+        "id": "slice/3/150208/512",
+        "memory": "MRAM",
+        "offset": 150208,
+        "region_id": 3
+      },
+      {
+        "bytes": 3072,
+        "id": "slice/3/151744/3072",
+        "memory": "MRAM",
+        "offset": 151744,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/154944/128",
+        "memory": "MRAM",
+        "offset": 154944,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/155072/128",
+        "memory": "MRAM",
+        "offset": 155072,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/154816/128",
+        "memory": "MRAM",
+        "offset": 154816,
+        "region_id": 3
+      },
+      {
+        "bytes": 288,
+        "id": "slice/3/155200/288",
+        "memory": "MRAM",
+        "offset": 155200,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/155616/128",
+        "memory": "MRAM",
+        "offset": 155616,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/155744/128",
+        "memory": "MRAM",
+        "offset": 155744,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/155488/128",
+        "memory": "MRAM",
+        "offset": 155488,
+        "region_id": 3
+      },
+      {
+        "bytes": 1024,
+        "id": "slice/3/155872/1024",
+        "memory": "MRAM",
+        "offset": 155872,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/157024/128",
+        "memory": "MRAM",
+        "offset": 157024,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/157152/128",
+        "memory": "MRAM",
+        "offset": 157152,
+        "region_id": 3
+      },
+      {
+        "bytes": 128,
+        "id": "slice/3/156896/128",
+        "memory": "MRAM",
+        "offset": 156896,
+        "region_id": 3
+      },
+      {
+        "bytes": 32,
+        "id": "slice/3/157280/32",
+        "memory": "MRAM",
+        "offset": 157280,
+        "region_id": 3
+      },
+      {
+        "bytes": 4,
+        "id": "slice/3/157312/4",
+        "memory": "MRAM",
+        "offset": 157312,
+        "region_id": 3
+      }
+    ],
+    "memories": [
+      {
+        "budget": 122880,
+        "bytes": 245760,
+        "cache_line": null,
+        "external": false,
+        "free": 0,
+        "memory": "DTCM",
+        "pool": 0,
+        "used": 122880,
+        "writable": true
+      },
+      {
+        "budget": 1835008,
+        "bytes": 1835008,
+        "cache_line": null,
+        "external": false,
+        "free": 1589248,
+        "memory": "SRAM",
+        "pool": 0,
+        "used": 245760,
+        "writable": true
+      },
+      {
+        "budget": 2031616,
+        "bytes": 2031616,
+        "cache_line": null,
+        "external": false,
+        "free": 1833340,
+        "memory": "MRAM",
+        "pool": 0,
+        "used": 198276,
+        "writable": false
+      }
+    ]
+  },
+  "plan_file": "fbdct_plan.json",
+  "schema_version": 1,
+  "stream_pool": null,
+  "total_macs": 36229120
+}

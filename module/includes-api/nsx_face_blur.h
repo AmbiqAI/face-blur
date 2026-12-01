@@ -1,10 +1,13 @@
 /**
  * @file nsx_face_blur.h
- * @brief Standalone on-device face blurring (face_blur_soft256: 256 px INT8 model, soft blur weights).
+ * @brief Standalone on-device face blurring with an INT8 segmentation model (docs/api.md).
  *
- * Camera JPEG -> 320x240 RGB565 -> 64x64 blur-weight map -> each pixel mixed between blurred and
- * original by its weight (1 on the face, fading out over a margin proportional to the face). Only
- * sanitized frames are ever reachable through this API. A model or blur failure
+ * JPEG-domain build (NSX_FB_DCT=1, default): camera JPEG -> DCT coefficients -> one blur weight per
+ * 8x8 block (40x30) -> blurred blocks re-encoded -> 320x240 JPEG.
+ * Pixel build (NSX_FB_DCT=0): camera JPEG -> 320x240 RGB565 -> 128x128 blur-weight map -> each pixel
+ * mixed between blurred and original by its weight.
+ *
+ * Only sanitized frames are ever reachable through this API. A model or blur failure
  * ends in a whole-frame blur (or a drop, by configuration), never a raw frame.
  *
  * A segmenter miss is not a failure: a face the model does not see stays sharp.

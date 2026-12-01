@@ -1,13 +1,14 @@
 /*
  * Host tests of the public API and the fail-closed pipeline: nsx_face_blur.cc,
  * face_mode.cc and the blur/seg code run for real; the HAL, camera, JPEG
- * decoder and TFLM are stubbed so every failure can be forced.
+ * decoder and model runner are stubbed so every failure can be forced.
  */
 #include <cstdio>
 #include <cstring>
 #include <vector>
 
 #include "camera_port.h"
+#include "crc32.h"
 #include "fast_conv.h"
 #include "am_mcu_apollo.h"
 #include "model_runner.h"
@@ -35,6 +36,7 @@ uint16_t g_stub_size = 192u;
 uint16_t g_stub_out = 192u;
 bool g_stub_feeds_first_conv = false;
 int g_stub_invokes = 0;
+bool g_stub_no_input_tensor = false;
 
 /* fast_conv binding stub: "used" says whether the fused layer took its patches from the frame. */
 static int g_binds = 0;
@@ -42,7 +44,7 @@ static bool g_stub_patch_used = true;
 static FastConvGather g_bound_gather = nullptr;
 static void *g_bound_ctx = nullptr;
 bool fast_conv_bind_input(const void *input, FastConvGather gather, void *ctx) {
-    CHECK(input != nullptr && gather != nullptr && ctx != nullptr);
+    CHECK((input != nullptr || g_stub_no_input_tensor) && gather != nullptr && ctx != nullptr);
     ++g_binds;
     g_bound_gather = gather;
     g_bound_ctx = ctx;
@@ -60,7 +62,7 @@ bool fast_conv_unbind_input() {
 static int8_t g_input[192 * 192 * 3];
 static int8_t g_output[192 * 192];
 
-ModelStatus ModelRunner::load(const uint8_t *, size_t) {
+ModelStatus ModelRunner::load() {
     if (g_stub_load_status != ModelStatus::kOk) {
         return g_stub_load_status;
     }
@@ -91,13 +93,17 @@ bool ModelRunner::output(uint32_t index, ModelOutput *out) const {
     return true;
 }
 
-/* Model blob: 16 bytes, the size and CRC tests/run.sh passes on the build line. */
-#define STUB_STR2(x) #x
-#define STUB_STR(x) STUB_STR2(x)
-#define STUB_SYM(name) STUB_STR(__USER_LABEL_PREFIX__) #name
-__asm__(".data\n.globl " STUB_SYM(nsxv_embedded_model) "\n" STUB_SYM(nsxv_embedded_model) ":\n"
-        ".byte 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16\n"
-        ".globl " STUB_SYM(nsxv_embedded_model_end) "\n" STUB_SYM(nsxv_embedded_model_end) ":\n.text\n");
+/* Model weights: 16 bytes, whose size and CRC tests/run.sh passes on the build line. */
+bool g_stub_weights_ok = true;
+static const uint8_t kWeights[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+bool ModelRunner::weights_crc(uint32_t *bytes, uint32_t *crc) const {
+    if (bytes == nullptr || crc == nullptr || !loaded_ || !g_stub_weights_ok) {
+        return false;
+    }
+    *bytes = sizeof(kWeights);
+    *crc = nsxv_crc32(kWeights, sizeof(kWeights));
+    return true;
+}
 
 /* JPEG stub: a recognizable raw image, or a forced decode failure. */
 static bool g_decode_ok = true;
@@ -191,6 +197,16 @@ static void test_model_load_failure_stays_closed() {
     nsx_fb_frame_t f;
     CHECK(nsx_face_blur_process(kJpeg, sizeof(kJpeg), &f) == NSX_FB_E_STATE);
     g_stub_load_status = ModelStatus::kOk;
+}
+
+static void test_unreadable_weights_stay_closed() {
+    nsx_fb_config_t c;
+    nsx_face_blur_default_config(&c);
+    g_stub_weights_ok = false;
+    CHECK(nsx_face_blur_init(&c) == NSX_FB_E_MODEL);
+    nsx_fb_frame_t f;
+    CHECK(nsx_face_blur_process(kJpeg, sizeof(kJpeg), &f) == NSX_FB_E_STATE);
+    g_stub_weights_ok = true;
 }
 
 static void init_ok() {
@@ -340,6 +356,46 @@ static void test_downsample() {
     CHECK(out == (16u << 11));
 }
 
+/* The pixel model's runner: the stem gathers from the frame and there is no input tensor. A failed invoke (a
+ * gather or operator error) blurs the whole frame and is not retried; fusion stays on for the next frame. */
+static void test_stem_failure_without_input_tensor() {
+    g_stub_no_input_tensor = true;
+    g_stub_patch_used = true;
+    g_stub_invoke_status = ModelStatus::kInvoke;
+    nsx_fb_stats_t before, after;
+    nsx_face_blur_stats(&before);
+    int binds = g_binds, invokes = g_stub_invokes;
+    nsx_fb_frame_t f;
+    CHECK(nsx_face_blur_process(kJpeg, sizeof(kJpeg), &f) == NSX_FB_OK);
+    CHECK((f.flags & NSX_FB_FLAG_FALLBACK) != 0u && !frame_is_raw(f));
+    CHECK(g_binds == binds + 1 && g_stub_invokes == invokes + 1);
+    nsx_face_blur_stats(&after);
+    CHECK(after.inference_errors == before.inference_errors + 1u);
+    nsx_face_blur_release(&f);
+    g_stub_invoke_status = ModelStatus::kOk;
+    binds = g_binds;
+    invokes = g_stub_invokes;
+    g_stub_output_face = 1;
+    CHECK(nsx_face_blur_process(kJpeg, sizeof(kJpeg), &f) == NSX_FB_OK);
+    CHECK(g_binds == binds + 1 && g_stub_invokes == invokes + 1);
+    CHECK(f.regions == 1u && (f.flags & NSX_FB_FLAG_FALLBACK) == 0u);
+    nsx_face_blur_release(&f);
+    g_stub_output_face = 0;
+    g_stub_no_input_tensor = false;
+}
+
+/* Without fusion there is nothing to fill: the frame is blurred whole, the model never runs on stale input. */
+static void test_unfused_without_input_tensor_fails_closed() {
+    g_stub_no_input_tensor = true;
+    const int invokes = g_stub_invokes;
+    nsx_fb_frame_t f;
+    CHECK(nsx_face_blur_process(kJpeg, sizeof(kJpeg), &f) == NSX_FB_OK);
+    CHECK((f.flags & NSX_FB_FLAG_FALLBACK) != 0u && !frame_is_raw(f));
+    CHECK(g_stub_invokes == invokes);
+    nsx_face_blur_release(&f);
+    g_stub_no_input_tensor = false;
+}
+
 /* Runs last in the binary-model main: fusion was enabled at init (g_stub_feeds_first_conv). */
 static void test_input_fusion() {
     nsx_fb_frame_t f;
@@ -423,6 +479,7 @@ int main() {
     test_before_init();
     test_bad_config();
     test_model_load_failure_stays_closed();
+    test_unreadable_weights_stay_closed();
     g_stub_feeds_first_conv = true;
     init_ok();
     test_arguments();
@@ -435,7 +492,9 @@ int main() {
     test_both_slots_held();
     test_camera_failures();
     test_downsample();
+    test_stem_failure_without_input_tensor();
     test_input_fusion();
+    test_unfused_without_input_tensor_fails_closed();
     if (g_failures != 0) {
         std::fprintf(stderr, "%d failures\n", g_failures);
         return 1;

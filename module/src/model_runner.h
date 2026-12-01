@@ -4,7 +4,6 @@
 #include <cstdint>
 
 #include "face_blur_types.h"
-#include "tensorflow/lite/micro/micro_profiler_interface.h"
 
 /* Description of one model output tensor as the host sees it. */
 struct ModelOutput {
@@ -39,53 +38,55 @@ enum class ModelStatus : uint8_t {
     kInvoke,
 };
 
+/* Called around every operator while the model runs (services the camera and USB during long inferences). */
+class OpHook {
+public:
+    virtual void op_begin() = 0;
+    virtual void op_end() = 0;
+
+protected:
+    ~OpHook() = default;
+};
+
 /*
- * Owns the TFLM interpreter over a caller-provided model. The model bytes
- * must stay valid and unchanged while loaded. A profiler hook, if given, is
- * invoked at every op boundary (used to service the camera and USB during
- * long inferences).
+ * Runs the heliaAOT-compiled model of this build (the DCT or the pixel model). Its arenas are static, so the
+ * runner owns no memory. A hook, if given, is called at every operator boundary. The pixel model's stem runs in
+ * the runner, fed by the gather bound with fast_conv_bind_input(); invoke() fails without one.
  */
 class ModelRunner {
 public:
-    /* The primary arena is tried first (DTCM); models that do not fit fall
-     * back to the secondary one (SSRAM). */
-    ModelRunner(uint8_t *arena, size_t arena_bytes, uint8_t *fallback_arena,
-                size_t fallback_arena_bytes, tflite::MicroProfilerInterface *hook);
+    explicit ModelRunner(OpHook *hook);
 
-    /* Replaces any loaded model. On failure the runner is left unloaded and
-     * last_error() names the TFLM message when there is one. */
-    ModelStatus load(const uint8_t *model, size_t model_bytes);
+    /* Initializes the model. On failure the runner is left unloaded and last_error() says why. */
+    ModelStatus load();
     void unload();
-    bool loaded() const { return interpreter_ != nullptr; }
+    bool loaded() const { return loaded_; }
 
     ModelStatus invoke();
 
     const ModelInput &input() const { return input_; }
-    uint32_t output_count() const { return output_count_; }
-    /* Refreshes data pointers/bytes for output `index`; false if out of range. */
+    uint32_t output_count() const { return loaded_ ? 1u : 0u; }
+    /* Fills `out` for output `index`; false if out of range or not loaded. */
     bool output(uint32_t index, ModelOutput *out) const;
-    uint32_t arena_used() const { return arena_used_; }
-    bool arena_is_primary() const { return active_arena_ == arena_; }
+    /* Size and CRC32 of the constant weights as the kernels read them (staged DTCM copies included), in the
+     * order of the module's arena regions; false when not loaded. The caller compares them with the build's. */
+    bool weights_crc(uint32_t *bytes, uint32_t *crc) const;
+    /* Bytes of the model's writable arenas (all regions that hold no constants). */
+    uint32_t arena_used() const;
     const char *last_error() const { return last_error_; }
-    /* The model input is read by exactly one operator, the first, and it is a CONV_2D. */
+#if NSX_FB_SELFTEST
+    /* Runs the model on the self-test input and compares its output CRC with LiteRT's (selftest_expected.h);
+     * false, with last_error(), on a mismatch or an error. The model's input and output are overwritten. */
+    bool self_test();
+#endif
+    /* True when the model's input is read only by its stem, so fast_conv_bind_input() can feed it from the frame:
+     * the pixel model, whose stem this runner runs itself (and which then has no input tensor to fill). */
     bool input_feeds_only_first_conv() const;
 
 private:
-    bool describe_input();
-    bool describe_outputs();
-
-    const void *model_;
-    uint8_t *arena_;
-    size_t arena_bytes_;
-    uint8_t *fallback_arena_;
-    size_t fallback_arena_bytes_;
-    uint8_t *active_arena_;
-    tflite::MicroProfilerInterface *hook_;
-    alignas(16) uint8_t interpreter_storage_[1024];
-    void *interpreter_;
+    OpHook *hook_;
+    bool loaded_;
     ModelInput input_;
-    ModelOutput outputs_[NSXV_OUTPUT_MAX_COUNT];
-    uint32_t output_count_;
-    uint32_t arena_used_;
-    char last_error_[128];
+    ModelOutput output_;
+    char last_error_[96];
 };

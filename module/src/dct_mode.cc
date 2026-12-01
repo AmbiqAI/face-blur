@@ -65,7 +65,8 @@ uint32_t g_inference_errors = 0u;
 
 #if NSX_FB_FAULT_INJECT
 /* Test builds: bit 0 decode fails, 1 inference fails, 2 blur fails, 3 drop policy, 5 encode fails. */
-extern "C" volatile uint32_t g_dct_fault_inject = 0u;
+extern "C" volatile uint32_t g_dct_fault_inject;
+volatile uint32_t g_dct_fault_inject = 0u;
 #define FAULT(bit) ((g_dct_fault_inject & (bit)) != 0u)
 #else
 #define FAULT(bit) (false)

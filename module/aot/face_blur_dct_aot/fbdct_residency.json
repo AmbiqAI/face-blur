@@ -1,0 +1,1309 @@
+{
+  "arenas": {
+    "constant": [
+      {
+        "alignment": 16,
+        "kind": "staged",
+        "memory": "dtcm",
+        "region_id": 2,
+        "source_memory": "mram",
+        "storage": {
+          "enum_name": "fbdct_arena_const_dtcm",
+          "runtime": {
+            "data_offset_bytes": 0,
+            "memory": "dtcm",
+            "owner": "generated",
+            "size_bytes": 40960,
+            "symbol": "fbdct_arena_const_dtcm_buffer"
+          },
+          "sidecar": null,
+          "source": {
+            "data_offset_bytes": 0,
+            "memory": "mram",
+            "owner": "generated",
+            "size_bytes": 40960,
+            "symbol": "fbdct_arena_const_dtcm__source"
+          }
+        },
+        "tensor_count": 3,
+        "total_size": 40960,
+        "used": 40960
+      },
+      {
+        "alignment": 16,
+        "kind": "cold",
+        "memory": "mram",
+        "region_id": 3,
+        "source_memory": "mram",
+        "storage": {
+          "enum_name": "fbdct_arena_const_mram",
+          "runtime": {
+            "data_offset_bytes": 0,
+            "memory": "mram",
+            "owner": "generated",
+            "size_bytes": 157316,
+            "symbol": "fbdct_arena_const_mram__blob"
+          },
+          "sidecar": null,
+          "source": null
+        },
+        "tensor_count": 83,
+        "total_size": 157316,
+        "used": 157316
+      }
+    ],
+    "persistent": [],
+    "pool": [],
+    "scratch": [
+      {
+        "alignment": 16,
+        "fragmentation": 0,
+        "memory": "dtcm",
+        "peak_live": 81920,
+        "region_id": 0,
+        "storage": {
+          "enum_name": "fbdct_arena_dtcm",
+          "runtime": {
+            "data_offset_bytes": 0,
+            "memory": "dtcm",
+            "owner": "generated",
+            "size_bytes": 81920,
+            "symbol": "fbdct_arena_dtcm_buffer"
+          },
+          "sidecar": null,
+          "source": null
+        },
+        "total_size": 81920,
+        "used": 81920
+      },
+      {
+        "alignment": 16,
+        "fragmentation": 0,
+        "memory": "sram",
+        "peak_live": 245760,
+        "region_id": 1,
+        "storage": {
+          "enum_name": "fbdct_arena_sram",
+          "runtime": {
+            "data_offset_bytes": 0,
+            "memory": "sram",
+            "owner": "generated",
+            "size_bytes": 245760,
+            "symbol": "fbdct_arena_sram_buffer"
+          },
+          "sidecar": null,
+          "source": null
+        },
+        "total_size": 1835008,
+        "used": 245760
+      }
+    ]
+  },
+  "compiler_version": "1.13.0",
+  "module_prefix": "fbdct",
+  "plan_hash": "fcfd291fa00639cd",
+  "schema_version": 6,
+  "tensor_layout_hash": "bf6f2a1ce2819519",
+  "tensors": [
+    {
+      "id": "0",
+      "memory": "sram",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 84480,
+      "source_memory": "sram",
+      "unit": null
+    },
+    {
+      "id": "2",
+      "memory": "mram",
+      "offset": 157280,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 32,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "4",
+      "memory": "mram",
+      "offset": 155872,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1024,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "6",
+      "memory": "mram",
+      "offset": 155200,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 288,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "8",
+      "memory": "mram",
+      "offset": 151744,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 3072,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "10",
+      "memory": "mram",
+      "offset": 146112,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 4096,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "12",
+      "memory": "mram",
+      "offset": 144704,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1024,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "14",
+      "memory": "mram",
+      "offset": 144032,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 288,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "16",
+      "memory": "mram",
+      "offset": 138400,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 4096,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "18",
+      "memory": "mram",
+      "offset": 129824,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 8192,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "20",
+      "memory": "mram",
+      "offset": 61216,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 65536,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "22",
+      "memory": "mram",
+      "offset": 55840,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 2304,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "24",
+      "memory": "mram",
+      "offset": 20000,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 32768,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "26",
+      "memory": "mram",
+      "offset": 17312,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1152,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "28",
+      "memory": "dtcm",
+      "offset": 24576,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 16384,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "30",
+      "memory": "mram",
+      "offset": 13088,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1152,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "32",
+      "memory": "dtcm",
+      "offset": 8192,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 16384,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "34",
+      "memory": "mram",
+      "offset": 8864,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1152,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "36",
+      "memory": "dtcm",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 8192,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "38",
+      "memory": "mram",
+      "offset": 5984,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 576,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "40",
+      "memory": "mram",
+      "offset": 3168,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 2048,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "42",
+      "memory": "mram",
+      "offset": 2496,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 288,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "44",
+      "memory": "mram",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 2112,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "45",
+      "memory": "dtcm",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 40960,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "46",
+      "memory": "dtcm",
+      "offset": 40960,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 40960,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "47",
+      "memory": "sram",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 81920,
+      "source_memory": "sram",
+      "unit": null
+    },
+    {
+      "id": "48",
+      "memory": "dtcm",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 20480,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "49",
+      "memory": "dtcm",
+      "offset": 20480,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 40960,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "50",
+      "memory": "sram",
+      "offset": 81920,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 40960,
+      "source_memory": "sram",
+      "unit": null
+    },
+    {
+      "id": "51",
+      "memory": "dtcm",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 40960,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "52",
+      "memory": "dtcm",
+      "offset": 40960,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 40960,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "53",
+      "memory": "dtcm",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 40960,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "54",
+      "memory": "dtcm",
+      "offset": 40960,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 10240,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "55",
+      "memory": "dtcm",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 20480,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "56",
+      "memory": "dtcm",
+      "offset": 20480,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 20480,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "57",
+      "memory": "dtcm",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 20480,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "58",
+      "memory": "dtcm",
+      "offset": 20480,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 2560,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "59",
+      "memory": "dtcm",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 10240,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "60",
+      "memory": "dtcm",
+      "offset": 10240,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 10240,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "61",
+      "memory": "dtcm",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 10240,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "62",
+      "memory": "dtcm",
+      "offset": 10240,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 10240,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "63",
+      "memory": "dtcm",
+      "offset": 20480,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 40960,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "64",
+      "memory": "sram",
+      "offset": 81920,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 40960,
+      "source_memory": "sram",
+      "unit": null
+    },
+    {
+      "id": "65",
+      "memory": "sram",
+      "offset": 122880,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 122880,
+      "source_memory": "sram",
+      "unit": null
+    },
+    {
+      "id": "66",
+      "memory": "dtcm",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 40960,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "67",
+      "memory": "dtcm",
+      "offset": 40960,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 40960,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "68",
+      "memory": "dtcm",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 40960,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "69",
+      "memory": "dtcm",
+      "offset": 40960,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 1280,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_0_multiplier",
+      "memory": "mram",
+      "offset": 2240,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_0_shift",
+      "memory": "mram",
+      "offset": 2368,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_0_weight_sum",
+      "memory": "mram",
+      "offset": 2112,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_10_multiplier",
+      "memory": "mram",
+      "offset": 53792,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1024,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_10_shift",
+      "memory": "mram",
+      "offset": 54816,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1024,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_10_weight_sum",
+      "memory": "mram",
+      "offset": 52768,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1024,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_12_multiplier",
+      "memory": "mram",
+      "offset": 127776,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1024,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_12_shift",
+      "memory": "mram",
+      "offset": 128800,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1024,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_12_weight_sum",
+      "memory": "mram",
+      "offset": 126752,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1024,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_13_multiplier",
+      "memory": "mram",
+      "offset": 138144,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_13_shift",
+      "memory": "mram",
+      "offset": 138272,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_13_weight_sum",
+      "memory": "mram",
+      "offset": 138016,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_14_multiplier",
+      "memory": "mram",
+      "offset": 143008,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_14_shift",
+      "memory": "mram",
+      "offset": 143520,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_14_weight_sum",
+      "memory": "mram",
+      "offset": 142496,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_17_multiplier",
+      "memory": "mram",
+      "offset": 145856,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_17_shift",
+      "memory": "mram",
+      "offset": 145984,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_17_weight_sum",
+      "memory": "mram",
+      "offset": 145728,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_18_multiplier",
+      "memory": "mram",
+      "offset": 150720,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_18_shift",
+      "memory": "mram",
+      "offset": 151232,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_18_weight_sum",
+      "memory": "mram",
+      "offset": 150208,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_21_multiplier",
+      "memory": "mram",
+      "offset": 154944,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_21_shift",
+      "memory": "mram",
+      "offset": 155072,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_21_weight_sum",
+      "memory": "mram",
+      "offset": 154816,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_23_multiplier",
+      "memory": "mram",
+      "offset": 157024,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_23_shift",
+      "memory": "mram",
+      "offset": 157152,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_23_weight_sum",
+      "memory": "mram",
+      "offset": 156896,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_24_weight_sum",
+      "memory": "mram",
+      "offset": 157312,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 4,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_2_multiplier",
+      "memory": "mram",
+      "offset": 5472,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 256,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_2_shift",
+      "memory": "mram",
+      "offset": 5728,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 256,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_2_weight_sum",
+      "memory": "mram",
+      "offset": 5216,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 256,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_4_multiplier",
+      "memory": "mram",
+      "offset": 7840,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_4_shift",
+      "memory": "mram",
+      "offset": 8352,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_4_weight_sum",
+      "memory": "mram",
+      "offset": 7328,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_6_multiplier",
+      "memory": "mram",
+      "offset": 12064,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_6_shift",
+      "memory": "mram",
+      "offset": 12576,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_6_weight_sum",
+      "memory": "mram",
+      "offset": 11552,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_8_multiplier",
+      "memory": "mram",
+      "offset": 16288,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_8_shift",
+      "memory": "mram",
+      "offset": 16800,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "conv_2d_8_weight_sum",
+      "memory": "mram",
+      "offset": 15776,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_11_multiplier",
+      "memory": "mram",
+      "offset": 59168,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1024,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_11_scratch",
+      "memory": "dtcm",
+      "offset": 40960,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 5584,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_11_shift",
+      "memory": "mram",
+      "offset": 60192,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1024,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_11_weight_sum",
+      "memory": "mram",
+      "offset": 58144,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 1024,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_16_multiplier",
+      "memory": "mram",
+      "offset": 144448,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_16_scratch",
+      "memory": "dtcm",
+      "offset": 20480,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 3664,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_16_shift",
+      "memory": "mram",
+      "offset": 144576,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_16_weight_sum",
+      "memory": "mram",
+      "offset": 144320,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_1_multiplier",
+      "memory": "mram",
+      "offset": 2912,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_1_scratch",
+      "memory": "sram",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 4304,
+      "source_memory": "sram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_1_shift",
+      "memory": "mram",
+      "offset": 3040,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_1_weight_sum",
+      "memory": "mram",
+      "offset": 2784,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_22_multiplier",
+      "memory": "mram",
+      "offset": 155616,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_22_scratch",
+      "memory": "sram",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 4304,
+      "source_memory": "sram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_22_shift",
+      "memory": "mram",
+      "offset": 155744,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_22_weight_sum",
+      "memory": "mram",
+      "offset": 155488,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 128,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_3_multiplier",
+      "memory": "mram",
+      "offset": 6816,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 256,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_3_scratch",
+      "memory": "dtcm",
+      "offset": 20480,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 5584,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_3_shift",
+      "memory": "mram",
+      "offset": 7072,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 256,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_3_weight_sum",
+      "memory": "mram",
+      "offset": 6560,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 256,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_5_multiplier",
+      "memory": "mram",
+      "offset": 10528,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_5_scratch",
+      "memory": "dtcm",
+      "offset": 0,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 5584,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_5_shift",
+      "memory": "mram",
+      "offset": 11040,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_5_weight_sum",
+      "memory": "mram",
+      "offset": 10016,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_7_multiplier",
+      "memory": "mram",
+      "offset": 14752,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_7_scratch",
+      "memory": "sram",
+      "offset": 81920,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 5584,
+      "source_memory": "sram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_7_shift",
+      "memory": "mram",
+      "offset": 15264,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_7_weight_sum",
+      "memory": "mram",
+      "offset": 14240,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_9_multiplier",
+      "memory": "mram",
+      "offset": 18976,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_9_scratch",
+      "memory": "dtcm",
+      "offset": 51200,
+      "pool_offset": null,
+      "role": "scratch",
+      "size": 5584,
+      "source_memory": "dtcm",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_9_shift",
+      "memory": "mram",
+      "offset": 19488,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    },
+    {
+      "id": "depthwise_conv_2d_9_weight_sum",
+      "memory": "mram",
+      "offset": 18464,
+      "pool_offset": null,
+      "role": "constant",
+      "size": 512,
+      "source_memory": "mram",
+      "unit": null
+    }
+  ]
+}

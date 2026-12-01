@@ -10,8 +10,8 @@ support:
   zephyr: false
 
 summary: >-
-  Standalone on-device face blurring: Arducam JPEG capture, the 192 px INT8
-  face_blur_soft256 model (64x64 soft blur weights) and a fail-closed weighted Gaussian blur.
+  Standalone on-device face blurring: Arducam JPEG capture, an INT8 face-weight model compiled
+  ahead of time by heliaAOT, and a fail-closed blur (in the JPEG DCT domain by default).
 
 capabilities:
   - face_blur
@@ -37,7 +37,6 @@ depends:
   required:
     - nsx-core
     - nsx-soc-hal
-    - nsx-helia-rt
     - nsx-cmsis-nn
   optional: []
 
