@@ -179,7 +179,7 @@ targets:
         constraint: local
         resolved:
           vendored_at: modules/nsx-face-blur
-          content_hash: sha256:992a4d8f50dd67f32f4466eb5db1aa06a6fe9aa85d308a848d58942ff64da16e
+          content_hash: sha256:095bf1e238e4a94ff1f1a04fa9f8fe6304ddd7f9412dfc53015c5e81bd8bccee
           acquired_at: '2026-11-10T17:33:29+00:00'
   apollo510_evb:
     generated_at: '2026-11-10T17:34:20+00:00'
@@ -358,7 +358,7 @@ targets:
         constraint: local
         resolved:
           vendored_at: modules/nsx-face-blur
-          content_hash: sha256:992a4d8f50dd67f32f4466eb5db1aa06a6fe9aa85d308a848d58942ff64da16e
+          content_hash: sha256:095bf1e238e4a94ff1f1a04fa9f8fe6304ddd7f9412dfc53015c5e81bd8bccee
           acquired_at: '2026-11-10T17:33:29+00:00'
   apollo510b_evb:
     generated_at: '2026-11-10T17:34:21+00:00'
@@ -537,7 +537,7 @@ targets:
         constraint: local
         resolved:
           vendored_at: modules/nsx-face-blur
-          content_hash: sha256:992a4d8f50dd67f32f4466eb5db1aa06a6fe9aa85d308a848d58942ff64da16e
+          content_hash: sha256:095bf1e238e4a94ff1f1a04fa9f8fe6304ddd7f9412dfc53015c5e81bd8bccee
           acquired_at: '2026-11-10T17:33:29+00:00'
   apollo510dL_evb:
     generated_at: '2026-11-10T17:34:21+00:00'
@@ -716,5 +716,5 @@ targets:
         constraint: local
         resolved:
           vendored_at: modules/nsx-face-blur
-          content_hash: sha256:992a4d8f50dd67f32f4466eb5db1aa06a6fe9aa85d308a848d58942ff64da16e
+          content_hash: sha256:095bf1e238e4a94ff1f1a04fa9f8fe6304ddd7f9412dfc53015c5e81bd8bccee
           acquired_at: '2026-11-10T17:33:30+00:00'

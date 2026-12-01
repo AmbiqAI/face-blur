@@ -115,6 +115,7 @@ That image is `app/build/pixel/nsx_face_blur_app.bin`.
 | `NSX_FB_WEBUSB_URL` | `https://ambiqai.github.io/face-blur/` | The page the board advertises to Chrome when it is plugged in. `http://` or `https://`, at most 127 bytes. For a local server (`python3 tools/serve.py`) use `http://localhost:8010/`. |
 | `NSX_FB_VERSION` | `git describe --always --dirty --abbrev=12`, or `unknown` outside a git checkout | The firmware version. The board reports it as its USB serial number `FB-<version>`, and the web page compares it with the image it offers. Letters, digits, `.`, `_` and `-`, at most 28 characters. |
 | `NSX_FB_CAMERA_IOM` | 0 (Apollo330P, Apollo510L), 5 (Apollo510, Apollo510B) | The IOM (SPI controller) the camera is wired to. |
+| `NSX_FB_CAMERA_JIT_TRIGGER` | `ON` | `ON`: time each camera capture so its frame is ready just before the pipeline needs it (lower frame age; 0.5 to 0.8 s longer start-up). `OFF`: capture continuously and use the newest frame. See [performance.md](performance.md#frame-rate-and-latency). |
 | `NSX_FB_POWER_BENCH` | `OFF` | Power measurement build: no USB or SWO output; the pipeline stage is driven onto GPIO 0 and 1. |
 | `NSX_FB_BENCH_IMAGE` | empty | With `NSX_FB_POWER_BENCH=ON`: path of a JPEG file to process in a loop instead of camera frames. |
 
