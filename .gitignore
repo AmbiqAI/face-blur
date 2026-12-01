@@ -5,4 +5,7 @@ tools/.venv/
 tests/.build/
 *.log
 .venv-aot/
+
+# Firmware staged for the web page (tools/stage_firmware.py; the Pages workflow builds its own).
+web/firmware/
 .venv-nsx/

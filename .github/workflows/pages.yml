@@ -1,0 +1,117 @@
+name: Pages
+
+# Builds the Apollo330P firmware and publishes web/ with it to https://ambiqai.github.io/face-blur/, where the
+# board can be flashed and viewed from the browser.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  NSX_VERSION: "0.7.8"
+  GCC_RELEASE: "15.2.1-1.1"
+  GCC_SHA256: "da6a49ad4003944b823c6c93702a8787c922ab34bd7e918ec0eaf6933a9b1ff6"
+  BOARD: apollo330mP_evb
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Deploy only from the default branch
+        run: |
+          if [[ "${{ github.ref_type }}" != branch || "${{ github.ref_name }}" != "${{ github.event.repository.default_branch }}" ]]; then
+            echo "Pages deploys run from the default branch only (ref ${{ github.ref }})" >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Arm GNU toolchain (xPack ${{ env.GCC_RELEASE }})
+        run: |
+          name="xpack-arm-none-eabi-gcc-${GCC_RELEASE}-linux-x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$name" \
+            "https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/download/v${GCC_RELEASE}/$name"
+          echo "${GCC_SHA256}  $RUNNER_TEMP/$name" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/gcc"
+          tar -xzf "$RUNNER_TEMP/$name" --strip-components=1 -C "$RUNNER_TEMP/gcc"
+          echo "$RUNNER_TEMP/gcc/bin" >> "$GITHUB_PATH"
+
+      - name: Python environments
+        run: |
+          # opencv-python (tools/requirements.txt) loads libGL.
+          sudo apt-get update -qq && sudo apt-get install -y -qq libgl1
+          python -m venv .venv-nsx
+          .venv-nsx/bin/pip install -q "neuralspotx==${NSX_VERSION}" cmake ninja
+          echo "$PWD/.venv-nsx/bin" >> "$GITHUB_PATH"
+          python -m venv tools/.venv
+          tools/.venv/bin/pip install -q -r tools/requirements.txt pytest
+          python -m venv tools/.venv-aot
+          tools/.venv-aot/bin/pip install -q -r tools/requirements-aot.txt
+
+      - name: Modules
+        run: |
+          # nsx resolves the local module (../module) from the working directory, so it runs in app/.
+          (cd app && nsx sync --timeout 900)
+          git diff --exit-code app/nsx.lock
+
+      - name: Tests
+        run: |
+          tools/gen_aot.sh --check
+          tests/run.sh
+
+      - name: Firmware
+        run: |
+          (cd app && nsx build --frozen --board "$BOARD" --build-dir "build/$BOARD" --timeout 1800)
+          # The same version string CMake gave the firmware (app/CMakeLists.txt).
+          version=$(git -C app describe --always --dirty --abbrev=12)
+          python3 tools/stage_firmware.py "app/build/$BOARD/nsx_face_blur_app.bin" --version "$version"
+          cat web/firmware/build-info.json
+
+      - name: Site
+        run: |
+          mkdir -p _site
+          cp -R web/. _site/
+          # Cache-busting: every module URL carries this commit.
+          grep -rl --include='*.html' --include='*.js' -- '?v=dev' _site | xargs sed -i "s/?v=dev/?v=${GITHUB_SHA::12}/g"
+          if grep -rq --include='*.html' --include='*.js' -- '?v=dev' _site; then
+            echo "unstamped ?v=dev left in the site" >&2
+            exit 1
+          fi
+          touch _site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

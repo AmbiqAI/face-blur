@@ -79,6 +79,7 @@
     dt { color: var(--muted); font-size: 12px; }
     dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
     h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
+    h2.section-title { margin: 0; font-size: 17px; }
     .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--line); margin-bottom: 12px; }
     .bar span { display: block; height: 100%; }
     .group { margin: 10px 0 2px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -100,12 +101,85 @@
     .row.parallel { color: var(--muted); }
     .placeholder { color: var(--muted); font-size: 13px; }
     .note { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+    .lede { margin: 4px 0 0; color: var(--muted); }
+    .steps { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); margin-bottom: 24px; }
+    @media (min-width: 900px) { .steps { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+    .card h2 { font-size: 15px; margin-bottom: 8px; }
+    .card ol, .card ul { margin: 0; padding-left: 20px; }
+    .card li { margin: 4px 0; }
+    .card p { margin: 8px 0 0; }
+    table { border-collapse: collapse; margin: 8px 0 0; font-size: 13px; }
+    th, td { text-align: left; padding: 3px 12px 3px 0; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 600; }
+    code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+    progress { width: 100%; height: 8px; margin-top: 10px; accent-color: var(--accent); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+    #flash-status[data-tone="error"] { color: var(--error); }
+    #flash-status[data-tone="ok"] { color: var(--accent); }
+    #firmware-info { grid-template-columns: minmax(0, 1fr) auto; }
+    #firmware-info dd { font-size: 15px; white-space: normal; overflow-wrap: anywhere; }
+    footer { margin-top: 32px; color: var(--muted); font-size: 12px; }
+    footer p { margin: 6px 0; }
+    a { color: var(--accent); }
   </style>
 </head>
 <body>
   <main>
     <header>
-      <h1>Face Blur</h1>
+      <div>
+        <h1>Face Blur</h1>
+        <p class="lede">Faces are blurred on the Apollo330P before any image leaves the board. Flash the firmware and
+          watch the blurred camera stream here.</p>
+      </div>
+    </header>
+
+    <section class="steps" aria-label="Getting started">
+      <div class="card">
+        <h2>Getting started</h2>
+        <ol>
+          <li>You need an Apollo330P EVB, an Arducam Mega camera (OV5640, SPI), two USB cables and Chrome or Edge on
+            a desktop computer (Windows, macOS or Linux).</li>
+          <li>Wire the camera to the EVB:
+            <table>
+              <thead><tr><th>Camera</th><th>EVB</th></tr></thead>
+              <tbody>
+                <tr><td>SCK</td><td>GPIO 5</td></tr>
+                <tr><td>MOSI</td><td>GPIO 6</td></tr>
+                <tr><td>MISO</td><td>GPIO 7</td></tr>
+                <tr><td>CS</td><td>GPIO 17</td></tr>
+                <tr><td>VCC / GND</td><td>+3V3 / GND</td></tr>
+              </tbody>
+            </table>
+          </li>
+          <li>Put the J10 jumpers on pins 1-2 and 7-8. The board's own USB port (the video stream) needs them.</li>
+          <li>Connect both USB ports of the EVB to the computer: the J-Link port (for flashing) and the Apollo USB port
+            (for the video).</li>
+          <li><strong>Step 1:</strong> click <em>Flash firmware</em> and choose the J-Link in the dialog. The board
+            restarts when it is done. Skip this when the board already runs this firmware.</li>
+          <li><strong>Step 2:</strong> click <em>Connect</em> and choose <em>NSX Face Blur</em>. The video starts.</li>
+        </ol>
+        <p class="note">Only one program can use the J-Link or the video stream at a time: close J-Link tools and
+          other tabs of this page first. On Windows, the browser can flash only after the J-Link's driver is switched
+          to WinUSB with Zadig; SEGGER's tools stop working until you switch it back.</p>
+      </div>
+
+      <div class="card" id="flash-card">
+        <h2>Step 1 · Flash firmware</h2>
+        <dl class="stats" id="firmware-info">
+          <div><dt>Firmware</dt><dd id="fw-version">–</dd></div>
+          <div><dt>Size</dt><dd id="fw-size">–</dd></div>
+        </dl>
+        <p class="note">SHA-256 <code id="fw-sha">–</code></p>
+        <div class="actions">
+          <button id="flash" type="button" disabled>Flash firmware</button>
+        </div>
+        <progress id="flash-progress" max="100" value="0" hidden></progress>
+        <p id="flash-status" role="status"></p>
+      </div>
+    </section>
+
+    <header>
+      <h2 class="section-title">Step 2 · View</h2>
       <button id="connect" type="button">Connect</button>
     </header>
     <div class="layout">
@@ -132,7 +206,14 @@
         </section>
       </aside>
     </div>
+
+    <footer>
+      <p>The face model was trained on masks from a CelebAMask-HQ model, whose licence is for non-commercial research
+        only; the model inherits that restriction. A face the model misses is not blurred.</p>
+      <p>Source, build instructions and measurements:
+        <a href="https://github.com/AmbiqAI/face-blur">github.com/AmbiqAI/face-blur</a>.</p>
+    </footer>
   </main>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=dev"></script>
 </body>
 </html>
