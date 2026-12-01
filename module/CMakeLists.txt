@@ -30,13 +30,19 @@ if(NOT DEFINED NSX_FB_CAMERA_TCB_SRAM)
     set(NSX_FB_CAMERA_TCB_SRAM 0)
 endif()
 set(NSX_FB_CAMERA_IOM "${NSX_FB_CAMERA_IOM_DEFAULT}" CACHE STRING "IOM module the Arducam is wired to")
-# The pipeline is slower than the camera: capture one frame per trigger without pause and always use the newest
-# frame, so a frame is about one capture cycle old (~36 ms) when the pipeline takes it, not a backlog of batched frames.
+# The pipeline is slower than the camera: capture one frame per trigger and always use the newest frame, not a backlog
+# of batched frames.
 option(NSX_FB_CAMERA_NEWEST_FRAME "Deliver the newest camera frame (one frame per trigger)" ON)
 if(NSX_FB_CAMERA_NEWEST_FRAME)
     set(NSX_FB_CAMERA_BATCH_FRAMES 1)
 else()
     set(NSX_FB_CAMERA_BATCH_FRAMES 4)
+endif()
+# Arm each capture so its frame is read just before the pipeline asks for it (frame age ~27 ms) instead of capturing
+# continuously (~37 ms).
+option(NSX_FB_CAMERA_JIT_TRIGGER "Time camera captures to the pipeline (needs NSX_FB_CAMERA_NEWEST_FRAME)" ON)
+if(NSX_FB_CAMERA_JIT_TRIGGER AND NOT NSX_FB_CAMERA_NEWEST_FRAME)
+    message(FATAL_ERROR "NSX_FB_CAMERA_JIT_TRIGGER requires NSX_FB_CAMERA_NEWEST_FRAME")
 endif()
 
 # DCT: blur in the JPEG domain (no pixel decode; the model reads DCT coefficients, frames leave as JPEG).
@@ -108,6 +114,7 @@ add_library(nsx_face_blur STATIC
     ${NSX_FB_SRC}/jpeg_scan.c
     ${NSX_FB_SRC}/crc32.c
     ${NSX_FB_SRC}/camera_port.c
+    ${NSX_FB_SRC}/camera_jit.c
     ${CMAKE_CURRENT_LIST_DIR}/third_party/arducam/ArducamCamera.c
     ${NSX_FB_JPEGDEC}/JPEGDEC.cpp
 )
@@ -141,6 +148,7 @@ target_compile_definitions(nsx_face_blur PRIVATE
     CAMERA_BATCH_BYTES=${NSX_FB_CAMERA_BATCH_BYTES}u
     CAMERA_BATCH_FRAMES=${NSX_FB_CAMERA_BATCH_FRAMES}u
     CAMERA_NEWEST_FRAME=$<BOOL:${NSX_FB_CAMERA_NEWEST_FRAME}>
+    CAMERA_JIT_TRIGGER=$<BOOL:${NSX_FB_CAMERA_JIT_TRIGGER}>
     NSX_FB_CAMERA_TCB_SRAM=${NSX_FB_CAMERA_TCB_SRAM}
     NSX_FB_MODEL_SIZE=${NSX_FB_MODEL_SIZE}u
     NSX_FB_MODEL_CRC32=${NSX_FB_MODEL_CRC32}u

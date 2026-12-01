@@ -9,6 +9,9 @@ cd "$ROOT"
 
 cc -std=c11 -Wall -Wextra -Werror -I"$SRC" "$SRC/jpeg_scan.c" tests/jpeg_scan_test.c -o "$OUT/jpeg_scan_test"
 "$OUT/jpeg_scan_test"
+cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -I"$SRC" "$SRC/camera_jit.c" \
+  tests/camera_jit_test.c -o "$OUT/camera_jit_test"
+"$OUT/camera_jit_test"
 cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -I"$SRC" "$SRC/crc32.c" \
   tests/crc32_test.c -o "$OUT/crc32_test"
 "$OUT/crc32_test"

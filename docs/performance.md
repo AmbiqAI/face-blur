@@ -31,18 +31,22 @@ Milliseconds per frame, averaged over 20 s.
 The camera's SPI transfer (9.5 ms per frame at 250 MHz) runs by DMA while the CPU works, so it is not a stage. The
 camera is never waited for: the pipeline is slower than the camera.
 
-Latency from capture to the computer, JPEG-domain build at 250 MHz, averaged over 20 s (the web page shows it as
-"Capture to host"):
+Latency from capture to the computer, JPEG-domain build at 250 MHz, averaged over two 60 s runs (the web page shows it
+as "Capture to host"):
 
 | Part | ms |
 |---|---|
-| Camera frame age: capture complete to the pipeline taking the frame | 36.3 (17 to 59) |
-| Pipeline: decode to re-encode | 81.3 |
-| USB send | 5.8 |
-| **Capture to host** | **123.5** |
+| Camera frame age: capture complete to the pipeline taking the frame | 26.7 (16 to 41) |
+| Pipeline: decode to re-encode | 81.1 |
+| USB send | 5.7 |
+| **Capture to host** | **113.5** |
 
-The camera captures without pause and the pipeline always takes the newest frame; older undelivered frames are
-dropped.
+The firmware times each camera capture so that its frame has been read shortly before the pipeline asks for it
+(`NSX_FB_CAMERA_JIT_TRIGGER`). At start-up it measures the camera's frame period (17.1 ms) and when a capture has to
+start from 16 test captures, which adds 0.5 to 0.8 s to initialization. If that measurement fails, or frames keep
+arriving late (for example when the camera lowers its frame rate in low light), the firmware captures continuously
+instead and always uses the newest frame: frame age 37.0 ms (16 to 61), capture to host 124.3 ms, measured the same
+way.
 
 Inference includes the per-layer callback that services the camera and the USB transfer between layers (0.9 ms per
 frame at 250 MHz).

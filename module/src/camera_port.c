@@ -23,6 +23,9 @@
  */
 #include "camera_port.h"
 #include "jpeg_scan.h"
+#if CAMERA_JIT_TRIGGER
+#include "camera_jit.h"
+#endif
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -144,6 +147,24 @@ static const camera_clock_t g_clock_ladder[] = {
 #ifndef CAMERA_NEWEST_FRAME
 #define CAMERA_NEWEST_FRAME 0
 #endif
+/*
+ * Just-in-time trigger (newest-frame mode only): instead of re-arming as soon as a read lands, arm the one capture
+ * whose frame will be read shortly before the pipeline's next request. The sensor's frame period and arm window are
+ * measured at init (camera_jit.h); when they cannot be, or frames keep arriving late, capture stays continuous.
+ */
+#ifndef CAMERA_JIT_TRIGGER
+#define CAMERA_JIT_TRIGGER 0
+#endif
+#if CAMERA_JIT_TRIGGER && !CAMERA_NEWEST_FRAME
+#error "CAMERA_JIT_TRIGGER requires CAMERA_NEWEST_FRAME"
+#endif
+#define CAMERA_JIT_SLACK_MIN_US 3000u
+#define CAMERA_JIT_SLACK_MAX_US 20000u
+#define CAMERA_JIT_MAX_GAP_US 1000000u
+#define CAMERA_JIT_CALIBRATION_CAPTURES 16u
+#define CAMERA_JIT_CALIBRATION_STEP_US 2000u
+#define CAMERA_JIT_MIN_FRAME_US 5000u
+#define CAMERA_JIT_MAX_FRAME_US 100000u
 #ifndef CAMERA_BATCH_BYTES
 #define CAMERA_BATCH_BYTES (160u * 1024u)
 #endif
@@ -218,6 +239,11 @@ static uint32_t g_batch_span_estimate = 16u * 1024u;
 static uint32_t g_batch_error;
 /* Guards against re-entry when the service hook fires inside camera code. */
 static bool g_camera_busy;
+#if CAMERA_JIT_TRIGGER
+static camera_jit_t g_jit;
+/* A read has landed and the next capture waits for its arm time. */
+static bool g_jit_arm_pending;
+#endif
 
 static inline uint32_t camera_now_cycles(void) {
     /* USB high-speed power transitions and debugger attaches can stop the
@@ -643,6 +669,9 @@ static bool camera_capture_done(void) {
 }
 
 static void camera_batch_arm_frames(uint32_t frames) {
+#if CAMERA_JIT_TRIGGER
+    g_jit_arm_pending = false;
+#endif
     g_batch_trigger_frames = frames;
     flushFifo(&g_camera);
     clearFifoFlag(&g_camera);
@@ -873,8 +902,16 @@ static void camera_batch_service(bool force) {
         batch->frames = frames;
         batch->arm_cycles = g_batch_arm_cycles;
         batch->done_cycles = g_batch_done_cycles;
+#if CAMERA_JIT_TRIGGER
+        const uint32_t ready = camera_now_cycles();
+        if (batch->done_cycles != 0u) {
+            camera_jit_note_read(&g_jit, ready - batch->done_cycles);
+        }
+        g_jit_arm_pending = true;
+#else
         camera_batch_arm();
         const uint32_t ready = camera_now_cycles();
+#endif
         batch->interval_us =
             g_batch_last_ready_cycles == 0u
                 ? 0u
@@ -887,6 +924,16 @@ static void camera_batch_service(bool force) {
         batch->wire_us = wire_us;
         return;
     }
+#if CAMERA_JIT_TRIGGER
+    if (g_jit_arm_pending && !g_batch_armed && !g_camera_busy &&
+        camera_jit_arm_due(&g_jit, camera_now_cycles(),
+                           g_batches[0].frames_left != 0u || g_batches[1].frames_left != 0u)) {
+        g_camera_busy = true;
+        camera_batch_arm();
+        g_camera_busy = false;
+        return;
+    }
+#endif
     if (!g_batch_armed || g_camera_busy) {
         return;
     }
@@ -907,6 +954,9 @@ static void camera_batch_service(bool force) {
             return;
         }
         g_batch_done_cycles = camera_now_cycles() | 1u;
+#if CAMERA_JIT_TRIGGER
+        camera_jit_note_frame_end(&g_jit, g_batch_done_cycles);
+#endif
     }
 #if CAMERA_NEWEST_FRAME
     camera_batch_t *target = camera_batch_read_target();
@@ -945,6 +995,10 @@ static void camera_batch_discard(void) {
     g_batches[1].frames_left = 0u;
     g_batch_last_ready_cycles = 0u;
     g_batch_error = 0u;
+#if CAMERA_JIT_TRIGGER
+    g_jit_arm_pending = false;
+    camera_jit_reset_requests(&g_jit);
+#endif
 }
 
 static bool camera_batch_next_frame(
@@ -1070,7 +1124,46 @@ static void camera_batch_reset(void) {
     g_batches[1].frames_left = 0u;
     g_batch_last_ready_cycles = 0u;
     g_batch_error = 0u;
+#if CAMERA_JIT_TRIGGER
+    g_jit_arm_pending = false;
+    camera_jit_reset_requests(&g_jit);
+    camera_jit_reset_phase(&g_jit);
+#endif
 }
+
+#if CAMERA_JIT_TRIGGER
+/*
+ * Measure the sensor's frame period and arm window: back-to-back one-frame captures, each armed a little later
+ * after the previous one completed, polled closely. Leaves the batch engine idle; on failure the trigger stays
+ * continuous (g_jit.frame_cycles == 0).
+ */
+static void camera_jit_setup(void) {
+    camera_jit_init(&g_jit, CAMERA_JIT_SLACK_MIN_US * NSXV_CYCLES_PER_US, CAMERA_JIT_SLACK_MAX_US * NSXV_CYCLES_PER_US,
+                    CAMERA_JIT_MAX_GAP_US * NSXV_CYCLES_PER_US);
+    uint32_t done[CAMERA_JIT_CALIBRATION_CAPTURES];
+    uint32_t armed[CAMERA_JIT_CALIBRATION_CAPTURES];
+    for (uint32_t i = 0u; i < CAMERA_JIT_CALIBRATION_CAPTURES; ++i) {
+        if (i > 0u) {
+            const uint32_t delay_us = i * CAMERA_JIT_CALIBRATION_STEP_US;
+            while (camera_elapsed_us(done[i - 1u]) < delay_us) {
+            }
+        }
+        camera_batch_arm_frames(1u);
+        armed[i] = g_batch_arm_cycles;
+        while (!camera_capture_done()) {
+            if (camera_elapsed_us(armed[i]) > camera_batch_timeout_us()) {
+                g_batch_armed = false;
+                return;
+            }
+        }
+        done[i] = camera_now_cycles();
+    }
+    g_batch_armed = false;
+    (void)camera_jit_calibrate(&g_jit, done, armed, CAMERA_JIT_CALIBRATION_CAPTURES,
+                               CAMERA_JIT_MIN_FRAME_US * NSXV_CYCLES_PER_US,
+                               CAMERA_JIT_MAX_FRAME_US * NSXV_CYCLES_PER_US);
+}
+#endif
 
 uint32_t camera_port_init(void) {
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
@@ -1119,6 +1212,9 @@ uint32_t camera_port_init(void) {
         g_bulk_clock_index = g_clock_index;
         (void)camera_iom_prepare_bulk_clock();
     }
+#if CAMERA_JIT_TRIGGER
+    camera_jit_setup();
+#endif
     g_init_stage = CAMERA_STAGE_READY;
     return 0u;
 }
@@ -1218,6 +1314,9 @@ uint32_t camera_port_capture_jpeg(
     camera_batch_select_newest();
     batch = &g_batches[g_deliver];
     wire_us = batch->wire_us;
+#if CAMERA_JIT_TRIGGER
+    camera_jit_note_request(&g_jit, wait_start, batch->frames_left != 0u);
+#endif
 #else
     if (batch->frames_left != 0u && batch->interval_us != 0u) {
         /* Pace delivery across the batch period instead of bursting. */
@@ -1294,6 +1393,7 @@ uint32_t camera_port_capture_jpeg(
         captured = batch->arm_cycles + (batch->done_cycles - batch->arm_cycles) / batch->frames * (index + 1u);
     }
     g_last_frame_age_us = camera_elapsed_us(captured);
+
     batch->pos = start + length;
     --batch->frames_left;
     ++g_batch_delivered;
