@@ -1,0 +1,28 @@
+# heliaAOT 1.13.0 conversion of the pixel-domain face-blur model (face_blur_soft256_v2) without its stem, which the
+# firmware runs itself (face_blur_v2_stem.h). Regenerate both with tools/gen_aot.sh.
+model:
+  path: ../model/face_blur_v2_body_int8.tflite
+  name: face_blur_v2
+module:
+  path: .
+  name: face_blur_v2_aot
+  prefix: fbv2
+  type: nsx
+  schedule: table
+platform:
+  name: apollo330mp_evb
+memory:
+  planner: greedy
+  allocate_arenas: true
+  dump_residency_json: true
+  constraints:
+    - name: DTCM
+      max_size: 98304
+    - name: SRAM
+    - name: MRAM
+  tensors:
+    - type: constant
+      attributes: { memory: MRAM }
+    # Weights of the two 1x1 convolutions at 32x32 (ops 6 and 8 of the full model): read from DTCM, they run faster.
+    - id: ["35", "31"]
+      attributes: { memory: MRAM, constant_destination_memory: DTCM }

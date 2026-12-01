@@ -3,6 +3,7 @@
  * every forced failure (fail-closed fallback or drop), configuration and output-slot handling.
  */
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 #include <vector>
@@ -35,6 +36,7 @@ int8_t g_stub_output_value = -128;
 int g_stub_output_face = 0;
 uint16_t g_stub_size = 0u;
 bool g_stub_feeds_first_conv = false;
+bool g_stub_no_input_tensor = false;
 int g_stub_invokes = 0;
 
 static int8_t g_input[32 * 40 * 66];
@@ -43,7 +45,7 @@ static uint16_t g_out_dims[4] = {1u, 32u, 40u, 1u};
 static uint16_t g_in_channels = 66u;
 static std::vector<int8_t> g_seen_input;
 
-ModelStatus ModelRunner::load(const uint8_t *, size_t) {
+ModelStatus ModelRunner::load() {
     if (g_stub_load_status != ModelStatus::kOk) {
         return g_stub_load_status;
     }
@@ -152,14 +154,14 @@ static void test_model_contract(ModelRunner &runner) {
     CHECK(!dct_mode_model_ok(runner, why, sizeof(why)));
     g_out_dims[1] = 32u;
     g_in_channels = 3u;
-    runner.load(nullptr, 0u);
+    runner.load();
     CHECK(!dct_mode_model_ok(runner, why, sizeof(why)));
     g_in_channels = 66u;
-    runner.load(nullptr, 0u);
+    runner.load();
     CHECK(dct_mode_model_ok(runner, why, sizeof(why)));
     runner.unload();
     CHECK(!dct_mode_model_ok(runner, why, sizeof(why)));
-    runner.load(nullptr, 0u);
+    runner.load();
     CHECK(dct_mode_model_ok(runner, why, sizeof(why)));
 
     CHECK(!dct_mode_configure(0.0f, 40u, false, why, sizeof(why)));
@@ -394,11 +396,11 @@ int main(int argc, char **argv) {
     }
     const std::vector<uint8_t> a = load(argv[1]);
     const std::vector<uint8_t> b = load(argv[2]);
-    ModelRunner runner(nullptr, 0u, nullptr, 0u, nullptr);
+    ModelRunner runner(nullptr);
     g_runner_ptr = &runner;
     DctModeResult r;
     CHECK(!dct_mode_process(a.data(), static_cast<uint32_t>(a.size()), runner, invoke_stub, &r)); /* unconfigured */
-    runner.load(nullptr, 0u);
+    runner.load();
     test_model_contract(runner);
     test_pass_through_and_input(runner, a);
     test_face_blur(runner, a);

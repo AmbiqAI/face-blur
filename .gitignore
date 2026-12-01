@@ -4,3 +4,5 @@ __pycache__/
 tools/.venv/
 tests/.build/
 *.log
+.venv-aot/
+.venv-nsx/

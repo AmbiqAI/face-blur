@@ -1,0 +1,1978 @@
+{
+  "applies": [],
+  "generator": {
+    "cmsis_nn_required": "7.47.0",
+    "helia_aot": "1.13.0",
+    "helia_platforms": {
+      "catalog_digest": "sha256:32523e925832d86342a8a14945e5e7ff9dfa055afb7f123c8d2656f6ffc802e6",
+      "package_version": "0.3.0",
+      "schema_version": 1,
+      "sources": []
+    }
+  },
+  "model": {
+    "file": "face_blur_dct_int8.tflite",
+    "sha256": "8a97b6a72fc76691606c38165f08e2063c019d02b7ecbde176f83562861d0ce0",
+    "subgraph": 0
+  },
+  "module_prefix": "fbdct",
+  "operators": [
+    {
+      "constant_roots": [
+        "44",
+        "conv_2d_0_weight_sum",
+        "conv_2d_0_multiplier",
+        "conv_2d_0_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6/Relu6;model/tf.math.add/Add;model/tf.nn.convolution/convolution;Const_441",
+      "id_source": "tensor_name",
+      "index": 0,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "0",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "42",
+        "depthwise_conv_2d_1_weight_sum",
+        "depthwise_conv_2d_1_multiplier",
+        "depthwise_conv_2d_1_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_1/Relu6;model/tf.math.add_1/Add;model/tf.compat.v1.nn.depthwise_conv2d/depthwise;Const_42",
+      "id_source": "tensor_name",
+      "index": 1,
+      "kernel": {
+        "candidates": [
+          "arm_depthwise_conv_s8_opt_3x3",
+          "arm_depthwise_conv_s8_opt_channelwise",
+          "arm_depthwise_conv_s8_opt",
+          "arm_depthwise_conv_s8"
+        ],
+        "entry": "arm_depthwise_conv_s8_opt_3x3",
+        "local_scratch_bytes": 4304,
+        "provider": "builtin-core-depthwise/7.45.0/2",
+        "requantization": "general",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_depthwise_conv_s8_opt_3x3",
+      "node_id": "1",
+      "op_type": "DEPTHWISE_CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "40",
+        "conv_2d_2_weight_sum",
+        "conv_2d_2_multiplier",
+        "conv_2d_2_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_2/Relu6;model/tf.math.add_2/Add;model/tf.nn.convolution_1/convolution;Const_40",
+      "id_source": "tensor_name",
+      "index": 2,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "2",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "38",
+        "depthwise_conv_2d_3_weight_sum",
+        "depthwise_conv_2d_3_multiplier",
+        "depthwise_conv_2d_3_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_3/Relu6;model/tf.math.add_3/Add;model/tf.compat.v1.nn.depthwise_conv2d_1/depthwise;model/tf.compat.v1.pad/Pad;Const_37",
+      "id_source": "tensor_name",
+      "index": 3,
+      "kernel": {
+        "candidates": [
+          "arm_depthwise_conv_s8_opt_3x3",
+          "arm_depthwise_conv_s8_opt_channelwise",
+          "arm_depthwise_conv_s8_opt",
+          "arm_depthwise_conv_s8"
+        ],
+        "entry": "arm_depthwise_conv_s8_opt_3x3",
+        "local_scratch_bytes": 5584,
+        "provider": "builtin-core-depthwise/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_depthwise_conv_s8_opt_3x3",
+      "node_id": "3",
+      "op_type": "DEPTHWISE_CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "36",
+        "conv_2d_4_weight_sum",
+        "conv_2d_4_multiplier",
+        "conv_2d_4_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_4/Relu6;model/tf.math.add_4/Add;model/tf.nn.convolution_2/convolution;Const_35",
+      "id_source": "tensor_name",
+      "index": 4,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "4",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "34",
+        "depthwise_conv_2d_5_weight_sum",
+        "depthwise_conv_2d_5_multiplier",
+        "depthwise_conv_2d_5_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_5/Relu6;model/tf.math.add_5/Add;model/tf.compat.v1.nn.depthwise_conv2d_2/depthwise;Const_33",
+      "id_source": "tensor_name",
+      "index": 5,
+      "kernel": {
+        "candidates": [
+          "arm_depthwise_conv_s8_opt_3x3",
+          "arm_depthwise_conv_s8_opt_channelwise",
+          "arm_depthwise_conv_s8_opt",
+          "arm_depthwise_conv_s8"
+        ],
+        "entry": "arm_depthwise_conv_s8_opt_3x3",
+        "local_scratch_bytes": 5584,
+        "provider": "builtin-core-depthwise/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_depthwise_conv_s8_opt_3x3",
+      "node_id": "5",
+      "op_type": "DEPTHWISE_CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "32",
+        "conv_2d_6_weight_sum",
+        "conv_2d_6_multiplier",
+        "conv_2d_6_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_6/Relu6;model/tf.math.add_6/Add;model/tf.nn.convolution_3/convolution;Const_31",
+      "id_source": "tensor_name",
+      "index": 6,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "6",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "30",
+        "depthwise_conv_2d_7_weight_sum",
+        "depthwise_conv_2d_7_multiplier",
+        "depthwise_conv_2d_7_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_7/Relu6;model/tf.math.add_7/Add;model/tf.compat.v1.nn.depthwise_conv2d_3/depthwise;Const_29",
+      "id_source": "tensor_name",
+      "index": 7,
+      "kernel": {
+        "candidates": [
+          "arm_depthwise_conv_s8_opt_3x3",
+          "arm_depthwise_conv_s8_opt_channelwise",
+          "arm_depthwise_conv_s8_opt",
+          "arm_depthwise_conv_s8"
+        ],
+        "entry": "arm_depthwise_conv_s8_opt_3x3",
+        "local_scratch_bytes": 5584,
+        "provider": "builtin-core-depthwise/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_depthwise_conv_s8_opt_3x3",
+      "node_id": "7",
+      "op_type": "DEPTHWISE_CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "28",
+        "conv_2d_8_weight_sum",
+        "conv_2d_8_multiplier",
+        "conv_2d_8_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_8/Relu6;model/tf.math.add_8/Add;model/tf.nn.convolution_4/convolution;Const_27",
+      "id_source": "tensor_name",
+      "index": 8,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "8",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "26",
+        "depthwise_conv_2d_9_weight_sum",
+        "depthwise_conv_2d_9_multiplier",
+        "depthwise_conv_2d_9_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_9/Relu6;model/tf.math.add_9/Add;model/tf.compat.v1.nn.depthwise_conv2d_4/depthwise;model/tf.compat.v1.pad_1/Pad;Const_24",
+      "id_source": "tensor_name",
+      "index": 9,
+      "kernel": {
+        "candidates": [
+          "arm_depthwise_conv_s8_opt_3x3",
+          "arm_depthwise_conv_s8_opt_channelwise",
+          "arm_depthwise_conv_s8_opt",
+          "arm_depthwise_conv_s8"
+        ],
+        "entry": "arm_depthwise_conv_s8_opt_3x3",
+        "local_scratch_bytes": 5584,
+        "provider": "builtin-core-depthwise/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_depthwise_conv_s8_opt_3x3",
+      "node_id": "9",
+      "op_type": "DEPTHWISE_CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "24",
+        "conv_2d_10_weight_sum",
+        "conv_2d_10_multiplier",
+        "conv_2d_10_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_10/Relu6;model/tf.math.add_10/Add;model/tf.nn.convolution_5/convolution;Const_22",
+      "id_source": "tensor_name",
+      "index": 10,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "10",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "22",
+        "depthwise_conv_2d_11_weight_sum",
+        "depthwise_conv_2d_11_multiplier",
+        "depthwise_conv_2d_11_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_11/Relu6;model/tf.math.add_11/Add;model/tf.compat.v1.nn.depthwise_conv2d_5/depthwise;Const_20",
+      "id_source": "tensor_name",
+      "index": 11,
+      "kernel": {
+        "candidates": [
+          "arm_depthwise_conv_s8_opt_3x3",
+          "arm_depthwise_conv_s8_opt_channelwise",
+          "arm_depthwise_conv_s8_opt",
+          "arm_depthwise_conv_s8"
+        ],
+        "entry": "arm_depthwise_conv_s8_opt_3x3",
+        "local_scratch_bytes": 5584,
+        "provider": "builtin-core-depthwise/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_depthwise_conv_s8_opt_3x3",
+      "node_id": "11",
+      "op_type": "DEPTHWISE_CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "20",
+        "conv_2d_12_weight_sum",
+        "conv_2d_12_multiplier",
+        "conv_2d_12_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_12/Relu6;model/tf.math.add_12/Add;model/tf.nn.convolution_6/convolution;Const_18",
+      "id_source": "tensor_name",
+      "index": 12,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "12",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "18",
+        "conv_2d_13_weight_sum",
+        "conv_2d_13_multiplier",
+        "conv_2d_13_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_13/Relu6;model/tf.math.add_13/Add;model/tf.nn.convolution_7/convolution;Const_16",
+      "id_source": "tensor_name",
+      "index": 13,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "13",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "16",
+        "conv_2d_14_weight_sum",
+        "conv_2d_14_multiplier",
+        "conv_2d_14_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_14/Relu6;model/tf.math.add_14/Add;model/tf.nn.convolution_8/convolution;Const_14",
+      "id_source": "tensor_name",
+      "index": 14,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "14",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [],
+      "fixed": {},
+      "id": "0:model/tf.nn.depth_to_space/DepthToSpace",
+      "id_source": "tensor_name",
+      "index": 15,
+      "kernel": null,
+      "knobs": {},
+      "node_id": "15",
+      "op_type": "DEPTH_TO_SPACE"
+    },
+    {
+      "constant_roots": [
+        "14",
+        "depthwise_conv_2d_16_weight_sum",
+        "depthwise_conv_2d_16_multiplier",
+        "depthwise_conv_2d_16_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_15/Relu6;model/tf.math.add_15/Add;model/tf.compat.v1.nn.depthwise_conv2d_6/depthwise;Const_12",
+      "id_source": "tensor_name",
+      "index": 16,
+      "kernel": {
+        "candidates": [
+          "arm_depthwise_conv_s8_opt_3x3",
+          "arm_depthwise_conv_s8_opt_channelwise",
+          "arm_depthwise_conv_s8_opt",
+          "arm_depthwise_conv_s8"
+        ],
+        "entry": "arm_depthwise_conv_s8_opt_3x3",
+        "local_scratch_bytes": 3664,
+        "provider": "builtin-core-depthwise/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_depthwise_conv_s8_opt_3x3",
+      "node_id": "16",
+      "op_type": "DEPTHWISE_CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "12",
+        "conv_2d_17_weight_sum",
+        "conv_2d_17_multiplier",
+        "conv_2d_17_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_16/Relu6;model/tf.math.add_16/Add;model/tf.nn.convolution_9/convolution;Const_10",
+      "id_source": "tensor_name",
+      "index": 17,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "17",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "10",
+        "conv_2d_18_weight_sum",
+        "conv_2d_18_multiplier",
+        "conv_2d_18_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_17/Relu6;model/tf.math.add_17/Add;model/tf.nn.convolution_10/convolution;Const_8",
+      "id_source": "tensor_name",
+      "index": 18,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "18",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [],
+      "fixed": {},
+      "id": "0:model/tf.nn.depth_to_space_1/DepthToSpace",
+      "id_source": "tensor_name",
+      "index": 19,
+      "kernel": null,
+      "knobs": {},
+      "node_id": "19",
+      "op_type": "DEPTH_TO_SPACE"
+    },
+    {
+      "constant_roots": [],
+      "fixed": {},
+      "id": "0:model/tf.concat/concat",
+      "id_source": "tensor_name",
+      "index": 20,
+      "kernel": null,
+      "knobs": {},
+      "node_id": "20",
+      "op_type": "CONCATENATION"
+    },
+    {
+      "constant_roots": [
+        "8",
+        "conv_2d_21_weight_sum",
+        "conv_2d_21_multiplier",
+        "conv_2d_21_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_18/Relu6;model/tf.math.add_18/Add;model/tf.nn.convolution_11/convolution;Const_6",
+      "id_source": "tensor_name",
+      "index": 21,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "21",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "6",
+        "depthwise_conv_2d_22_weight_sum",
+        "depthwise_conv_2d_22_multiplier",
+        "depthwise_conv_2d_22_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_19/Relu6;model/tf.math.add_19/Add;model/tf.compat.v1.nn.depthwise_conv2d_7/depthwise;Const_4",
+      "id_source": "tensor_name",
+      "index": 22,
+      "kernel": {
+        "candidates": [
+          "arm_depthwise_conv_s8_opt_3x3",
+          "arm_depthwise_conv_s8_opt_channelwise",
+          "arm_depthwise_conv_s8_opt",
+          "arm_depthwise_conv_s8"
+        ],
+        "entry": "arm_depthwise_conv_s8_opt_3x3",
+        "local_scratch_bytes": 4304,
+        "provider": "builtin-core-depthwise/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_depthwise_conv_s8_opt_3x3",
+      "node_id": "22",
+      "op_type": "DEPTHWISE_CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "4",
+        "conv_2d_23_weight_sum",
+        "conv_2d_23_multiplier",
+        "conv_2d_23_shift"
+      ],
+      "fixed": {},
+      "id": "0:model/tf.nn.relu6_20/Relu6;model/tf.math.add_20/Add;model/tf.nn.convolution_12/convolution;Const_2",
+      "id_source": "tensor_name",
+      "index": 23,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "23",
+      "op_type": "CONV_2D"
+    },
+    {
+      "constant_roots": [
+        "2",
+        "conv_2d_24_weight_sum"
+      ],
+      "fixed": {},
+      "id": "0:PartitionedCall:0",
+      "id_source": "tensor_name",
+      "index": 24,
+      "kernel": {
+        "candidates": [
+          "arm_convolve_1x1_s8_fast",
+          "arm_convolve_1x1_s8",
+          "arm_convolve_s8"
+        ],
+        "entry": "arm_convolve_1x1_s8_fast",
+        "local_scratch_bytes": 0,
+        "provider": "builtin-core-convolution/7.45.0/2",
+        "requantization": "rshift_only",
+        "source": "backend"
+      },
+      "knobs": {
+        "kernel": {
+          "approximate": false,
+          "requested": "auto",
+          "resolved_by": "auto_table",
+          "source": {
+            "kind": "default",
+            "rule": null
+          },
+          "value": "specialized"
+        }
+      },
+      "materialized_entry": "arm_convolve_1x1_s8_fast",
+      "node_id": "24",
+      "op_type": "CONV_2D"
+    }
+  ],
+  "optimization": {
+    "allow_approximate": false,
+    "goal": "balanced",
+    "knobs": {}
+  },
+  "platform": {
+    "capabilities": [
+      "DSP",
+      "FP16",
+      "MCU",
+      "MVE"
+    ],
+    "cpu": "cortex-m55",
+    "name": "apollo330mp_evb",
+    "supports_fp16": true,
+    "target": "apollo330mP_evb"
+  },
+  "schedule": {
+    "pool": null,
+    "source": "none",
+    "units": []
+  },
+  "schema_version": 1,
+  "tensors": [
+    {
+      "alignment": 16,
+      "bytes": 2112,
+      "destination_memory": null,
+      "id": "44",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_0_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_0_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_0_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 288,
+      "destination_memory": null,
+      "id": "42",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_1_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_1_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_1_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 2048,
+      "destination_memory": null,
+      "id": "40",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 256,
+      "destination_memory": null,
+      "id": "conv_2d_2_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 256,
+      "destination_memory": null,
+      "id": "conv_2d_2_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 256,
+      "destination_memory": null,
+      "id": "conv_2d_2_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 576,
+      "destination_memory": null,
+      "id": "38",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 256,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_3_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 256,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_3_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 256,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_3_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 8192,
+      "destination_memory": "DTCM",
+      "id": "36",
+      "memory": "MRAM",
+      "pinned_memory": "DTCM",
+      "pool_offset": null,
+      "requested": "pin",
+      "residency": "pin",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_4_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_4_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_4_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1152,
+      "destination_memory": null,
+      "id": "34",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_5_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_5_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_5_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 16384,
+      "destination_memory": "DTCM",
+      "id": "32",
+      "memory": "MRAM",
+      "pinned_memory": "DTCM",
+      "pool_offset": null,
+      "requested": "pin",
+      "residency": "pin",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_6_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_6_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_6_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1152,
+      "destination_memory": null,
+      "id": "30",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_7_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_7_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_7_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 16384,
+      "destination_memory": "DTCM",
+      "id": "28",
+      "memory": "MRAM",
+      "pinned_memory": "DTCM",
+      "pool_offset": null,
+      "requested": "pin",
+      "residency": "pin",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_8_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_8_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_8_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1152,
+      "destination_memory": null,
+      "id": "26",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_9_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_9_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_9_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 32768,
+      "destination_memory": null,
+      "id": "24",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1024,
+      "destination_memory": null,
+      "id": "conv_2d_10_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1024,
+      "destination_memory": null,
+      "id": "conv_2d_10_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1024,
+      "destination_memory": null,
+      "id": "conv_2d_10_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 2304,
+      "destination_memory": null,
+      "id": "22",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1024,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_11_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1024,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_11_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1024,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_11_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 65536,
+      "destination_memory": null,
+      "id": "20",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1024,
+      "destination_memory": null,
+      "id": "conv_2d_12_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1024,
+      "destination_memory": null,
+      "id": "conv_2d_12_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1024,
+      "destination_memory": null,
+      "id": "conv_2d_12_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 8192,
+      "destination_memory": null,
+      "id": "18",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_13_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_13_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_13_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 4096,
+      "destination_memory": null,
+      "id": "16",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_14_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_14_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_14_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 288,
+      "destination_memory": null,
+      "id": "14",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_16_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_16_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_16_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1024,
+      "destination_memory": null,
+      "id": "12",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_17_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_17_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_17_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 4096,
+      "destination_memory": null,
+      "id": "10",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_18_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_18_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 512,
+      "destination_memory": null,
+      "id": "conv_2d_18_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 3072,
+      "destination_memory": null,
+      "id": "8",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_21_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_21_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_21_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 288,
+      "destination_memory": null,
+      "id": "6",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_22_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_22_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "depthwise_conv_2d_22_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 1024,
+      "destination_memory": null,
+      "id": "4",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_23_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_23_multiplier",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 128,
+      "destination_memory": null,
+      "id": "conv_2d_23_shift",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 32,
+      "destination_memory": null,
+      "id": "2",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    },
+    {
+      "alignment": 16,
+      "bytes": 4,
+      "destination_memory": null,
+      "id": "conv_2d_24_weight_sum",
+      "memory": "MRAM",
+      "pool_offset": null,
+      "requested": null,
+      "residency": "direct",
+      "storage_id": null,
+      "unit": null
+    }
+  ]
+}

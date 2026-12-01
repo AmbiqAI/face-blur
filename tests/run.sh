@@ -59,13 +59,6 @@ c++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=undefin
 "$OUT/face_blur_soft_test"
 "$OUT/face_blur_crc_test"
 
-# The DTCM weight pool at the 330P size (benefit rule needs > 16 KB) and disabled.
-for POOL in 110592 0; do
-  c++ -std=c++17 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -DNSX_FB_WEIGHT_POOL_BYTES=${POOL}u \
-    -I"$SRC" "$SRC/weight_pool.cc" tests/weight_pool_test.cc -o "$OUT/weight_pool_test_$POOL"
-  "$OUT/weight_pool_test_$POOL"
-done
-
 cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -I"$SRC" "$SRC/jpeg_dct.c" \
   tests/jpeg_dct_test.c -o "$OUT/jpeg_dct_test"
 "$OUT/jpeg_dct_test" tests/fixtures/camera/*.jpg
@@ -81,6 +74,37 @@ c++ -std=c++17 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-reco
   -DNSX_FB_FAULT_INJECT=1 -DNSXV_CPU_MHZ=250 -Itests/stubs -I"$DCTU" \
   "$DCTU/dct_mode.cc" tests/dct_mode_test.cc "$OUT/jpeg_dct.o" "$OUT/face_seg.o" -lm -o "$OUT/dct_mode_test"
 "$OUT/dct_mode_test" tests/fixtures/camera/ov5640_0.jpg tests/fixtures/camera/ov5640_1.jpg
+
+# The pixel model's stem as the firmware runs it (scalar kernel, real generated context and constants) against
+# LiteRT on the full model, and the split body against the full model.
+NCN="${NCN:-$ROOT/app/modules/ns-cmsis-nn}"
+AOT_PY="${AOT_PY:-$ROOT/tools/.venv-aot/bin/python}"
+if [[ ! -f "$NCN/Include/arm_nnfunctions.h" ]]; then
+  echo "ns-cmsis-nn not found at $NCN: run nsx sync in app/ (or set NCN)" >&2
+  exit 1
+fi
+if [[ ! -x "$AOT_PY" ]]; then
+  echo "$AOT_PY not found: create tools/.venv-aot (see tools/gen_aot.sh) or set AOT_PY" >&2
+  exit 1
+fi
+V2="$ROOT/module/aot/face_blur_v2_aot"
+read -r V2_SIZE V2_CRC < <(python3 -I module/aot/blob_crc.py "$V2" fbv2 module/aot/face_blur_v2_stem.h)
+mkdir -p "$OUT/v2"
+for f in "$V2"/src/fbv2_{context,tensors,constants}.c tests/stubs/fbv2/fbv2_model_standin.c; do
+  cc -c -std=c11 -O1 -Wall -Werror -fsanitize=undefined -fno-sanitize-recover=all -DHELIA_AOT_SKIP_TARGET_CHECK \
+    -I"$V2/includes-api" -I"$NCN/Include" "$f" -o "$OUT/v2/$(basename "$f" .c).o"
+done
+cc -c -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -I"$SRC" "$SRC/nn_patchconv.c" \
+  -o "$OUT/nn_patchconv.o"
+for SELFTEST in 0 1; do
+  c++ -std=c++17 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -DNSX_FB_DCT=0 \
+    -DNSX_FB_SELFTEST=$SELFTEST -DHELIA_AOT_SKIP_TARGET_CHECK "-DNSX_FB_MODEL_SIZE=${V2_SIZE}u" \
+    "-DNSX_FB_MODEL_CRC32=${V2_CRC}u" -I"$SRC" -Imodule/aot -Imodule/includes-api -I"$V2/includes-api" -I"$NCN/Include" \
+    "$SRC/aot_runner.cc" tests/v2_stem_test.cc "$OUT/nn_patchconv.o" "$OUT/crc32.o" "$OUT"/v2/*.o -lm \
+    -o "$OUT/v2_stem_test_$SELFTEST"
+  "$OUT/v2_stem_test_$SELFTEST" tests/fixtures/v2_stem_expected.bin
+done
+"$AOT_PY" -I tests/check_v2_split.py
 
 node --test tests/web_parser.test.mjs
 "$ROOT/tools/.venv/bin/python" -m pytest -q tests/test_view.py tests/test_jpegdct.py tests/test_power_capture.py

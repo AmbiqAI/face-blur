@@ -8,7 +8,7 @@ targets:
       version: 0.7.8
     manifest:
       path: nsx.yml
-      hash: sha256:5abcfbde030f10504a472b6b15b3cabc9d89e55bb01365e048917994954cecde
+      hash: sha256:3b9609eec088b8f7d083677ca6686d96c5365df46226d8e073047fbb1b6d38aa
     target:
       board: apollo330mP_evb
       soc: apollo330P
@@ -110,7 +110,7 @@ targets:
         resolved:
           tool_version: 0.7.8
           vendored_at: cmake/nsx
-          content_hash: sha256:7ec410eb9c51ebf7fc21557a1e232ace5e757af44681f1e645ef433c4ae11b86
+          content_hash: sha256:52286e8f1581ac2719640916c6a36efc864be54afa5bddcbae3258d68b395c85
           acquired_at: '2026-11-10T17:33:29+00:00'
       nsx-ambiq-usb:
         project: nsx-ambiq-sdk
@@ -165,24 +165,13 @@ targets:
       nsx-cmsis-nn:
         project: ns-cmsis-nn
         kind: git
-        constraint: v7.41.0
+        constraint: v7.47.2
         resolved:
           url: https://github.com/AmbiqAI/ns-cmsis-nn.git
-          tag: v7.41.0
-          commit: 48ddbf7d863745eee108c68726f42fc82dabe0af
+          tag: v7.47.2
+          commit: fa2b727edf27121b54f7a580f5b1e56c009b7713
           vendored_at: modules/ns-cmsis-nn
-          content_hash: sha256:ecd98fa911e5ec4b1dc396d1efac07294aab86258f63931b36134ebe96cf6809
-          acquired_at: '2026-11-10T17:33:29+00:00'
-      nsx-helia-rt:
-        project: helia-rt
-        kind: git
-        constraint: helia-rt-v2.0.0
-        resolved:
-          url: https://github.com/AmbiqAI/helia-rt.git
-          tag: helia-rt-v2.0.0
-          commit: 578dadae529228cb6405b6ab13c011450df085f7
-          vendored_at: modules/helia-rt
-          content_hash: sha256:b6edfbc1bf1b80733e1ba65854fa139e2dd59e7e94649c012797e05a0fc17500
+          content_hash: sha256:b0a5da3ed82955d3a7e3bb342d2600952056ffd11f9ad99ad48cc5859fce202a
           acquired_at: '2026-11-10T17:33:29+00:00'
       nsx-face-blur:
         project: nsx-face-blur
@@ -190,7 +179,7 @@ targets:
         constraint: local
         resolved:
           vendored_at: modules/nsx-face-blur
-          content_hash: sha256:a9806ce9093ea43876e35e229dbb1a913a2731eda4e2b37c9501d28477fba120
+          content_hash: sha256:e721e440e5121bdab81a2ae89e067964020aefa0940d6bb1ae39cdcd486c86c3
           acquired_at: '2026-11-10T17:33:29+00:00'
   apollo510_evb:
     generated_at: '2026-11-10T17:34:20+00:00'
@@ -198,7 +187,7 @@ targets:
       version: 0.7.8
     manifest:
       path: nsx.yml
-      hash: sha256:5abcfbde030f10504a472b6b15b3cabc9d89e55bb01365e048917994954cecde
+      hash: sha256:3b9609eec088b8f7d083677ca6686d96c5365df46226d8e073047fbb1b6d38aa
     target:
       board: apollo510_evb
       soc: apollo510
@@ -300,7 +289,7 @@ targets:
         resolved:
           tool_version: 0.7.8
           vendored_at: cmake/nsx
-          content_hash: sha256:7ec410eb9c51ebf7fc21557a1e232ace5e757af44681f1e645ef433c4ae11b86
+          content_hash: sha256:52286e8f1581ac2719640916c6a36efc864be54afa5bddcbae3258d68b395c85
           acquired_at: '2026-11-10T17:33:29+00:00'
       nsx-ambiq-usb:
         project: nsx-ambiq-sdk
@@ -355,24 +344,13 @@ targets:
       nsx-cmsis-nn:
         project: ns-cmsis-nn
         kind: git
-        constraint: v7.41.0
+        constraint: v7.47.2
         resolved:
           url: https://github.com/AmbiqAI/ns-cmsis-nn.git
-          tag: v7.41.0
-          commit: 48ddbf7d863745eee108c68726f42fc82dabe0af
+          tag: v7.47.2
+          commit: fa2b727edf27121b54f7a580f5b1e56c009b7713
           vendored_at: modules/ns-cmsis-nn
-          content_hash: sha256:ecd98fa911e5ec4b1dc396d1efac07294aab86258f63931b36134ebe96cf6809
-          acquired_at: '2026-11-10T17:33:29+00:00'
-      nsx-helia-rt:
-        project: helia-rt
-        kind: git
-        constraint: helia-rt-v2.0.0
-        resolved:
-          url: https://github.com/AmbiqAI/helia-rt.git
-          tag: helia-rt-v2.0.0
-          commit: 578dadae529228cb6405b6ab13c011450df085f7
-          vendored_at: modules/helia-rt
-          content_hash: sha256:b6edfbc1bf1b80733e1ba65854fa139e2dd59e7e94649c012797e05a0fc17500
+          content_hash: sha256:b0a5da3ed82955d3a7e3bb342d2600952056ffd11f9ad99ad48cc5859fce202a
           acquired_at: '2026-11-10T17:33:29+00:00'
       nsx-face-blur:
         project: nsx-face-blur
@@ -380,7 +358,7 @@ targets:
         constraint: local
         resolved:
           vendored_at: modules/nsx-face-blur
-          content_hash: sha256:a9806ce9093ea43876e35e229dbb1a913a2731eda4e2b37c9501d28477fba120
+          content_hash: sha256:e721e440e5121bdab81a2ae89e067964020aefa0940d6bb1ae39cdcd486c86c3
           acquired_at: '2026-11-10T17:33:29+00:00'
   apollo510b_evb:
     generated_at: '2026-11-10T17:34:21+00:00'
@@ -388,7 +366,7 @@ targets:
       version: 0.7.8
     manifest:
       path: nsx.yml
-      hash: sha256:5abcfbde030f10504a472b6b15b3cabc9d89e55bb01365e048917994954cecde
+      hash: sha256:3b9609eec088b8f7d083677ca6686d96c5365df46226d8e073047fbb1b6d38aa
     target:
       board: apollo510b_evb
       soc: apollo510b
@@ -490,7 +468,7 @@ targets:
         resolved:
           tool_version: 0.7.8
           vendored_at: cmake/nsx
-          content_hash: sha256:7ec410eb9c51ebf7fc21557a1e232ace5e757af44681f1e645ef433c4ae11b86
+          content_hash: sha256:52286e8f1581ac2719640916c6a36efc864be54afa5bddcbae3258d68b395c85
           acquired_at: '2026-11-10T17:33:29+00:00'
       nsx-ambiq-usb:
         project: nsx-ambiq-sdk
@@ -545,24 +523,13 @@ targets:
       nsx-cmsis-nn:
         project: ns-cmsis-nn
         kind: git
-        constraint: v7.41.0
+        constraint: v7.47.2
         resolved:
           url: https://github.com/AmbiqAI/ns-cmsis-nn.git
-          tag: v7.41.0
-          commit: 48ddbf7d863745eee108c68726f42fc82dabe0af
+          tag: v7.47.2
+          commit: fa2b727edf27121b54f7a580f5b1e56c009b7713
           vendored_at: modules/ns-cmsis-nn
-          content_hash: sha256:ecd98fa911e5ec4b1dc396d1efac07294aab86258f63931b36134ebe96cf6809
-          acquired_at: '2026-11-10T17:33:29+00:00'
-      nsx-helia-rt:
-        project: helia-rt
-        kind: git
-        constraint: helia-rt-v2.0.0
-        resolved:
-          url: https://github.com/AmbiqAI/helia-rt.git
-          tag: helia-rt-v2.0.0
-          commit: 578dadae529228cb6405b6ab13c011450df085f7
-          vendored_at: modules/helia-rt
-          content_hash: sha256:b6edfbc1bf1b80733e1ba65854fa139e2dd59e7e94649c012797e05a0fc17500
+          content_hash: sha256:b0a5da3ed82955d3a7e3bb342d2600952056ffd11f9ad99ad48cc5859fce202a
           acquired_at: '2026-11-10T17:33:29+00:00'
       nsx-face-blur:
         project: nsx-face-blur
@@ -570,7 +537,7 @@ targets:
         constraint: local
         resolved:
           vendored_at: modules/nsx-face-blur
-          content_hash: sha256:a9806ce9093ea43876e35e229dbb1a913a2731eda4e2b37c9501d28477fba120
+          content_hash: sha256:e721e440e5121bdab81a2ae89e067964020aefa0940d6bb1ae39cdcd486c86c3
           acquired_at: '2026-11-10T17:33:29+00:00'
   apollo510dL_evb:
     generated_at: '2026-11-10T17:34:21+00:00'
@@ -578,7 +545,7 @@ targets:
       version: 0.7.8
     manifest:
       path: nsx.yml
-      hash: sha256:5abcfbde030f10504a472b6b15b3cabc9d89e55bb01365e048917994954cecde
+      hash: sha256:3b9609eec088b8f7d083677ca6686d96c5365df46226d8e073047fbb1b6d38aa
     target:
       board: apollo510dL_evb
       soc: apollo510L
@@ -680,7 +647,7 @@ targets:
         resolved:
           tool_version: 0.7.8
           vendored_at: cmake/nsx
-          content_hash: sha256:7ec410eb9c51ebf7fc21557a1e232ace5e757af44681f1e645ef433c4ae11b86
+          content_hash: sha256:52286e8f1581ac2719640916c6a36efc864be54afa5bddcbae3258d68b395c85
           acquired_at: '2026-11-10T17:33:30+00:00'
       nsx-ambiq-usb:
         project: nsx-ambiq-sdk
@@ -735,24 +702,13 @@ targets:
       nsx-cmsis-nn:
         project: ns-cmsis-nn
         kind: git
-        constraint: v7.41.0
+        constraint: v7.47.2
         resolved:
           url: https://github.com/AmbiqAI/ns-cmsis-nn.git
-          tag: v7.41.0
-          commit: 48ddbf7d863745eee108c68726f42fc82dabe0af
+          tag: v7.47.2
+          commit: fa2b727edf27121b54f7a580f5b1e56c009b7713
           vendored_at: modules/ns-cmsis-nn
-          content_hash: sha256:ecd98fa911e5ec4b1dc396d1efac07294aab86258f63931b36134ebe96cf6809
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-helia-rt:
-        project: helia-rt
-        kind: git
-        constraint: helia-rt-v2.0.0
-        resolved:
-          url: https://github.com/AmbiqAI/helia-rt.git
-          tag: helia-rt-v2.0.0
-          commit: 578dadae529228cb6405b6ab13c011450df085f7
-          vendored_at: modules/helia-rt
-          content_hash: sha256:b6edfbc1bf1b80733e1ba65854fa139e2dd59e7e94649c012797e05a0fc17500
+          content_hash: sha256:b0a5da3ed82955d3a7e3bb342d2600952056ffd11f9ad99ad48cc5859fce202a
           acquired_at: '2026-11-10T17:33:30+00:00'
       nsx-face-blur:
         project: nsx-face-blur
@@ -760,185 +716,5 @@ targets:
         constraint: local
         resolved:
           vendored_at: modules/nsx-face-blur
-          content_hash: sha256:a9806ce9093ea43876e35e229dbb1a913a2731eda4e2b37c9501d28477fba120
-          acquired_at: '2026-11-10T17:33:30+00:00'
-  apollo4p_evb:
-    generated_at: '2026-11-10T17:34:21+00:00'
-    nsx_tool:
-      version: 0.7.8
-    manifest:
-      path: nsx.yml
-      hash: sha256:5abcfbde030f10504a472b6b15b3cabc9d89e55bb01365e048917994954cecde
-    target:
-      board: apollo4p_evb
-      soc: apollo4p
-      toolchain: arm-none-eabi-gcc
-    modules:
-      nsx-ambiqsuite:
-        project: nsx-ambiq-sdk
-        kind: git
-        constraint: main
-        resolved:
-          url: https://github.com/AmbiqAI/nsx-ambiq-sdk.git
-          commit: e509d69050802e6277ea608a4e2c1493dd9d7b55
-          vendored_at: modules/nsx-ambiq-sdk
-          content_hash: sha256:4da109219aa67545ffea629138bdb989421288ca9aac5c146be7f776d82da746
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-cmsis-core:
-        project: nsx-ambiq-sdk
-        kind: git
-        constraint: main
-        resolved:
-          url: https://github.com/AmbiqAI/nsx-ambiq-sdk.git
-          commit: e509d69050802e6277ea608a4e2c1493dd9d7b55
-          vendored_at: modules/nsx-ambiq-sdk
-          content_hash: sha256:4da109219aa67545ffea629138bdb989421288ca9aac5c146be7f776d82da746
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-ambiq-hal:
-        project: nsx-ambiq-sdk
-        kind: git
-        constraint: main
-        resolved:
-          url: https://github.com/AmbiqAI/nsx-ambiq-sdk.git
-          commit: e509d69050802e6277ea608a4e2c1493dd9d7b55
-          vendored_at: modules/nsx-ambiq-sdk
-          content_hash: sha256:4da109219aa67545ffea629138bdb989421288ca9aac5c146be7f776d82da746
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-ambiq-bsp:
-        project: nsx-ambiq-sdk
-        kind: git
-        constraint: main
-        resolved:
-          url: https://github.com/AmbiqAI/nsx-ambiq-sdk.git
-          commit: e509d69050802e6277ea608a4e2c1493dd9d7b55
-          vendored_at: modules/nsx-ambiq-sdk
-          content_hash: sha256:4da109219aa67545ffea629138bdb989421288ca9aac5c146be7f776d82da746
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-soc-hal:
-        project: nsx-ambiq-sdk
-        kind: git
-        constraint: main
-        resolved:
-          url: https://github.com/AmbiqAI/nsx-ambiq-sdk.git
-          commit: e509d69050802e6277ea608a4e2c1493dd9d7b55
-          vendored_at: modules/nsx-ambiq-sdk
-          content_hash: sha256:4da109219aa67545ffea629138bdb989421288ca9aac5c146be7f776d82da746
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-cmsis-startup:
-        project: nsx-ambiq-sdk
-        kind: git
-        constraint: main
-        resolved:
-          url: https://github.com/AmbiqAI/nsx-ambiq-sdk.git
-          commit: e509d69050802e6277ea608a4e2c1493dd9d7b55
-          vendored_at: modules/nsx-ambiq-sdk
-          content_hash: sha256:4da109219aa67545ffea629138bdb989421288ca9aac5c146be7f776d82da746
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-board-apollo4p-evb:
-        project: neuralspotx
-        kind: packaged
-        constraint: packaged
-        resolved:
-          tool_version: 0.7.8
-          vendored_at: boards/apollo4p_evb
-          content_hash: sha256:90dd775270aaa616f5ddce64f2ffa38e56752573f7d9c58d1f377b963a7af06d
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-core:
-        project: nsx-ambiq-sdk
-        kind: git
-        constraint: main
-        resolved:
-          url: https://github.com/AmbiqAI/nsx-ambiq-sdk.git
-          commit: e509d69050802e6277ea608a4e2c1493dd9d7b55
-          vendored_at: modules/nsx-ambiq-sdk
-          content_hash: sha256:4da109219aa67545ffea629138bdb989421288ca9aac5c146be7f776d82da746
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-tooling:
-        project: neuralspotx
-        kind: packaged
-        constraint: packaged
-        resolved:
-          tool_version: 0.7.8
-          vendored_at: cmake/nsx
-          content_hash: sha256:7ec410eb9c51ebf7fc21557a1e232ace5e757af44681f1e645ef433c4ae11b86
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-ambiq-usb:
-        project: nsx-ambiq-sdk
-        kind: git
-        constraint: main
-        resolved:
-          url: https://github.com/AmbiqAI/nsx-ambiq-sdk.git
-          commit: e509d69050802e6277ea608a4e2c1493dd9d7b55
-          vendored_at: modules/nsx-ambiq-sdk
-          content_hash: sha256:4da109219aa67545ffea629138bdb989421288ca9aac5c146be7f776d82da746
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-interrupt:
-        project: nsx-ambiq-sdk
-        kind: git
-        constraint: main
-        resolved:
-          url: https://github.com/AmbiqAI/nsx-ambiq-sdk.git
-          commit: e509d69050802e6277ea608a4e2c1493dd9d7b55
-          vendored_at: modules/nsx-ambiq-sdk
-          content_hash: sha256:4da109219aa67545ffea629138bdb989421288ca9aac5c146be7f776d82da746
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-timer:
-        project: nsx-ambiq-sdk
-        kind: git
-        constraint: main
-        resolved:
-          url: https://github.com/AmbiqAI/nsx-ambiq-sdk.git
-          commit: e509d69050802e6277ea608a4e2c1493dd9d7b55
-          vendored_at: modules/nsx-ambiq-sdk
-          content_hash: sha256:4da109219aa67545ffea629138bdb989421288ca9aac5c146be7f776d82da746
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-usb:
-        project: nsx-ambiq-sdk
-        kind: git
-        constraint: main
-        resolved:
-          url: https://github.com/AmbiqAI/nsx-ambiq-sdk.git
-          commit: e509d69050802e6277ea608a4e2c1493dd9d7b55
-          vendored_at: modules/nsx-ambiq-sdk
-          content_hash: sha256:4da109219aa67545ffea629138bdb989421288ca9aac5c146be7f776d82da746
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-power:
-        project: nsx-ambiq-sdk
-        kind: git
-        constraint: main
-        resolved:
-          url: https://github.com/AmbiqAI/nsx-ambiq-sdk.git
-          commit: e509d69050802e6277ea608a4e2c1493dd9d7b55
-          vendored_at: modules/nsx-ambiq-sdk
-          content_hash: sha256:4da109219aa67545ffea629138bdb989421288ca9aac5c146be7f776d82da746
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-cmsis-nn:
-        project: ns-cmsis-nn
-        kind: git
-        constraint: v7.41.0
-        resolved:
-          url: https://github.com/AmbiqAI/ns-cmsis-nn.git
-          tag: v7.41.0
-          commit: 48ddbf7d863745eee108c68726f42fc82dabe0af
-          vendored_at: modules/ns-cmsis-nn
-          content_hash: sha256:ecd98fa911e5ec4b1dc396d1efac07294aab86258f63931b36134ebe96cf6809
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-helia-rt:
-        project: helia-rt
-        kind: git
-        constraint: helia-rt-v2.0.0
-        resolved:
-          url: https://github.com/AmbiqAI/helia-rt.git
-          tag: helia-rt-v2.0.0
-          commit: 578dadae529228cb6405b6ab13c011450df085f7
-          vendored_at: modules/helia-rt
-          content_hash: sha256:b6edfbc1bf1b80733e1ba65854fa139e2dd59e7e94649c012797e05a0fc17500
-          acquired_at: '2026-11-10T17:33:30+00:00'
-      nsx-face-blur:
-        project: nsx-face-blur
-        kind: local
-        constraint: local
-        resolved:
-          vendored_at: modules/nsx-face-blur
-          content_hash: sha256:a9806ce9093ea43876e35e229dbb1a913a2731eda4e2b37c9501d28477fba120
+          content_hash: sha256:e721e440e5121bdab81a2ae89e067964020aefa0940d6bb1ae39cdcd486c86c3
           acquired_at: '2026-11-10T17:33:30+00:00'

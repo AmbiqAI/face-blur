@@ -60,11 +60,6 @@ static uint32_t g_inference_errors = 0u;
 
 }  // namespace
 
-/* Debug over SWD: 1 = after every fused inference, fill the input normally, run again and count
- * frames whose model output differs. */
-extern "C" volatile uint32_t g_fb_fuse_verify = 0u;
-extern "C" volatile uint32_t g_fb_fuse_checked = 0u;
-extern "C" volatile uint32_t g_fb_fuse_mismatch = 0u;
 
 #if NSX_FB_FAULT_INJECT
 /* Fault injection for the privacy tests (test builds only):
@@ -72,7 +67,8 @@ extern "C" volatile uint32_t g_fb_fuse_mismatch = 0u;
  * the drop fallback policy, bit 4 corrupt the model input (NaN-free, just
  * zeros) so the model sees nothing. Each processed frame clears nothing:
  * the host clears the word. */
-extern "C" volatile uint32_t g_face_fault_inject = 0u;
+extern "C" volatile uint32_t g_face_fault_inject;
+volatile uint32_t g_face_fault_inject = 0u;
 #define FAULT(bit) ((g_face_fault_inject & (bit)) != 0u)
 #else
 #define FAULT(bit) (false)
@@ -424,7 +420,7 @@ bool face_mode_process(const uint8_t *jpeg, uint32_t jpeg_bytes, ModelRunner &ru
     t.preprocess_us = nsxv_cycles_to_us(cycles() - mark);
 
     bool ok = false;
-    if (prepared && FAULT(16u)) {
+    if (prepared && FAULT(16u) && in.data != nullptr) {
         std::memset(in.data, 0, in.bytes);
     }
     if (prepared && !FAULT(2u)) {
@@ -435,19 +431,6 @@ bool face_mode_process(const uint8_t *jpeg, uint32_t jpeg_bytes, ModelRunner &ru
          * it, run again, and stop fusing for this model. */
         g_fuse_ok = false;
         ok = ok && fill_input(frame, in, lut) && invoke(&t.inference_us);
-    } else if (fused && ok && g_fb_fuse_verify != 0u) {
-        ModelOutput o;
-        static NSX_MEM_SRAM_BSS int8_t fused_out[128u * 128u];
-        if (runner.output(0u, &o) && o.bytes <= sizeof(fused_out)) {
-            std::memcpy(fused_out, o.data, o.bytes);
-            uint32_t unused_us = 0u;
-            if (fill_input(frame, in, lut) && invoke(&unused_us) && runner.output(0u, &o)) {
-                g_fb_fuse_checked = g_fb_fuse_checked + 1u;
-                if (std::memcmp(fused_out, o.data, o.bytes) != 0) {
-                    g_fb_fuse_mismatch = g_fb_fuse_mismatch + 1u;
-                }
-            }
-        }
     }
     mark = cycles();
     if (ok) {

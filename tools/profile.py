@@ -2,13 +2,16 @@
 """Per-stage and per-layer latency of the running face-blur app, read over SWD.
 
 Reads the firmware's g_fb_profile (module) and g_app_profile (app) running sums twice, --seconds
-apart, and prints the per-frame averages of the difference. With --model, every model layer is
-listed with its MACs and cycles per MAC (needs tensorflow or ai_edge_litert in this Python).
+apart, and prints the per-frame averages of the difference. Every model layer is listed with its
+kernel, MACs and cycles per MAC, from the heliaAOT module the firmware was built with (--aot: its
+<prefix>_plan.json and <prefix>_report.json). The pixel model's stem, which the firmware runs itself,
+is layer 0 of those builds.
 
-  python tools/profile.py --elf app/build/apollo330mP_evb/nsx_face_blur_app \\
-      --model module/model/face_blur_soft256_int8.tflite --device AP330MPA-CBR --usb 1160003406
+  python3 tools/profile.py --elf app/build/apollo330mP_evb/nsx_face_blur_app --usb <J-Link serial>
+  python3 tools/profile.py --elf app/build/v2/nsx_face_blur_app --aot module/aot/face_blur_v2_aot
 """
 import argparse
+import json
 import os
 import re
 import struct
@@ -78,40 +81,41 @@ def parse(fb, app):
     return f, a
 
 
-def model_layers(path):
-    try:
-        from ai_edge_litert.interpreter import Interpreter
-    except ImportError:
-        from tensorflow.lite.python.interpreter import Interpreter
-        from tensorflow.lite.python.interpreter import OpResolverType
-        it = Interpreter(model_path=str(path),
-                         experimental_op_resolver_type=OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES)
-    else:
-        from ai_edge_litert.interpreter import OpResolverType
-        it = Interpreter(model_path=str(path),
-                         experimental_op_resolver_type=OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES)
-    it.allocate_tensors()
-    shape = {t["index"]: tuple(t["shape"]) for t in it.get_tensor_details()}
+def stem_layer(module_dir):
+    """The v2 stem (module/aot/face_blur_v2_stem.h): name, description and MACs."""
+    header = (Path(module_dir).parent / "face_blur_v2_stem.h").read_text(encoding="utf-8")
+    v = {k: int(n) for k, n in re.findall(r"#define FBV2_STEM_(IN_H|IN_W|IN_C|KH|KW|OUT_H|OUT_W|OUT_C) (\d+)", header)}
+    if len(v) != 8:
+        sys.exit("face_blur_v2_stem.h: stem dimensions not found")
+    macs = v["OUT_H"] * v["OUT_W"] * v["OUT_C"] * v["KH"] * v["KW"] * v["IN_C"]
+    desc = f"{v['IN_H']}x{v['IN_W']}x{v['IN_C']} -> {v['OUT_H']}x{v['OUT_W']}x{v['OUT_C']} nn_patchconv_s8"
+    return ("CONV_2D (stem)", desc, macs)
+
+
+def model_layers(module_dir):
+    """Layers of a heliaAOT module in run order: (op type, kernel, MACs)."""
+    module_dir = Path(module_dir)
+    plans = sorted(module_dir.glob("*_plan.json"))
+    if len(plans) != 1:
+        sys.exit(f"{module_dir}: expected one *_plan.json, found {len(plans)}")
+    prefix = plans[0].name[: -len("_plan.json")]
+    plan = json.loads(plans[0].read_text(encoding="utf-8"))
+    report = json.loads((module_dir / f"{prefix}_report.json").read_text(encoding="utf-8"))
+    macs = {o["id"]: int(o.get("macs") or 0) for o in report.get("operators", [])}
     layers = []
-    for op in it._get_ops_details():
-        name = op["op_name"]
-        out = shape[op["outputs"][0]]
-        inp = shape[op["inputs"][0]]
-        macs = 0
-        desc = f"{inp[1]}x{inp[2]}x{inp[3]} -> {out[1]}x{out[2]}x{out[3]}"
-        if name in ("CONV_2D", "DEPTHWISE_CONV_2D"):
-            w = shape[op["inputs"][1]]
-            out_elems = out[1] * out[2] * out[3]
-            macs = out_elems * (w[1] * w[2] * (w[3] if name == "CONV_2D" else 1))
-            desc += f" k{w[1]}x{w[2]}"
-        layers.append((name, desc, macs))
+    for op in sorted(plan["operators"], key=lambda o: o["index"]):
+        kernel = (op.get("kernel") or {}).get("entry") or ""
+        layers.append((op["op_type"], kernel, macs.get(op["id"], 0)))
+    if prefix == "fbv2":
+        layers.insert(0, stem_layer(module_dir))
     return layers
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--elf", required=True)
-    ap.add_argument("--model")
+    ap.add_argument("--aot", default=str(Path(__file__).resolve().parents[1] / "module/aot/face_blur_dct_aot"),
+                    help="heliaAOT module the firmware was built with (default: the DCT model)")
     ap.add_argument("--device", default="AP330MPA-CBR")
     ap.add_argument("--usb", help="J-Link serial number")
     ap.add_argument("--mhz", type=float, default=250.0)
@@ -161,11 +165,11 @@ def main():
     print(f"\nmain loop per frame {cyc('loop_cycles'):.2f} ms, of which nsx_face_blur_next {cyc('next_cycles'):.2f} ms")
     ops = [(f1["ops"][i] - f0["ops"][i]) / n for i in range(FB_OPS)]
     count = min(f1["op_count"], FB_OPS)
-    layers = model_layers(args.model) if args.model else [("op", "", 0)] * count
+    layers = model_layers(args.aot)
     if len(layers) != f1["op_count"]:
-        print(f"\nwarning: model has {len(layers)} ops, firmware ran {f1['op_count']}")
+        print(f"\nwarning: {args.aot} has {len(layers)} layers, the firmware ran {f1['op_count']} (wrong --aot?)")
     total = sum(ops[:count])
-    print(f"\n{'#':>2s} {'op':18s} {'shape':32s} {'MMACs':>6s} {'ms':>6s} {'share':>6s} {'cyc/MAC':>7s}")
+    print(f"\n{'#':>2s} {'op':18s} {'kernel':32s} {'MMACs':>6s} {'ms':>6s} {'share':>6s} {'cyc/MAC':>7s}")
     for i in range(count):
         name, desc, macs = layers[i] if i < len(layers) else ("?", "", 0)
         ms = ops[i] / args.mhz / 1000.0
