@@ -4,6 +4,7 @@
  */
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <vector>
 
 #include "am_mcu_apollo.h"
@@ -69,7 +70,15 @@ bool ModelRunner::output(uint32_t index, ModelOutput *out) const {
 
 static ModelRunner *g_runner_ptr;
 
+static std::vector<uint8_t> g_stages;
+static uint8_t g_stage_at_invoke = 0xFFu;
+
+static void record_stage(uint8_t stage) {
+    g_stages.push_back(stage);
+}
+
 static bool invoke_stub(uint32_t *us) {
+    g_stage_at_invoke = g_stages.empty() ? 0xFFu : g_stages.back();
     *us = 1u;
     return g_runner_ptr->invoke() == ModelStatus::kOk;
 }
@@ -318,6 +327,66 @@ static void test_slots(ModelRunner &runner, const std::vector<uint8_t> &a, const
     CHECK(dct_mode_claim_send(nullptr, nullptr) == nullptr);
 }
 
+static bool stages_are(std::initializer_list<uint8_t> want) {
+    return g_stages == std::vector<uint8_t>(want);
+}
+
+static void test_stage_hook(ModelRunner &runner, const std::vector<uint8_t> &jpeg) {
+    std::memset(g_logits, -128, sizeof(g_logits));
+    dct_mode_invalidate();
+    dct_mode_set_stage_hook(record_stage);
+    DctModeResult r;
+    bool ok = false;
+
+    g_stages.clear();
+    run(runner, jpeg, &r, &ok);
+    CHECK(ok && stages_are({1u, 3u, 2u, 0u}) && g_stage_at_invoke == 3u);
+
+    /* Every failure path still ends idle; a decode failure never reports inference. */
+    g_stages.clear();
+    g_dct_fault_inject = 1u;
+    run(runner, jpeg, &r, &ok);
+    CHECK(!ok && stages_are({1u, 0u}));
+    const uint32_t kFaults[4] = {2u, 4u, 32u, 2u | 8u};
+    for (uint32_t f : kFaults) {
+        g_stages.clear();
+        g_dct_fault_inject = f;
+        run(runner, jpeg, &r, &ok);
+        CHECK(stages_are({1u, 3u, 2u, 0u}));
+    }
+    g_dct_fault_inject = 0u;
+    g_stages.clear();
+    g_stub_invoke_status = ModelStatus::kInvoke;
+    run(runner, jpeg, &r, &ok);
+    g_stub_invoke_status = ModelStatus::kOk;
+    CHECK(stages_are({1u, 3u, 2u, 0u}));
+
+    /* Rejected calls report nothing, so the monitor never leaves idle for them. */
+    g_stages.clear();
+    CHECK(!dct_mode_process(nullptr, 10u, runner, invoke_stub, &r));
+    CHECK(!dct_mode_process(jpeg.data(), 0u, runner, invoke_stub, &r));
+    CHECK(!dct_mode_process(jpeg.data(), static_cast<uint32_t>(jpeg.size()), runner, nullptr, &r));
+    CHECK(g_stages.empty());
+    int a = -1;
+    int b = -1;
+    CHECK(dct_mode_process(jpeg.data(), static_cast<uint32_t>(jpeg.size()), runner, invoke_stub, &r));
+    CHECK(dct_mode_claim_send(&a, nullptr) != nullptr);
+    CHECK(dct_mode_process(jpeg.data(), static_cast<uint32_t>(jpeg.size()), runner, invoke_stub, &r));
+    CHECK(dct_mode_claim_send(&b, nullptr) != nullptr);
+    g_stages.clear();
+    CHECK(!dct_mode_process(jpeg.data(), static_cast<uint32_t>(jpeg.size()), runner, invoke_stub, &r)); /* no slot */
+    CHECK(g_stages.empty());
+    dct_mode_release(a);
+    dct_mode_release(b);
+
+    /* A NULL hook is never called. */
+    dct_mode_set_stage_hook(nullptr);
+    g_stages.clear();
+    run(runner, jpeg, &r, &ok);
+    CHECK(ok && g_stages.empty());
+    dct_mode_invalidate();
+}
+
 int main(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: %s <camera.jpg> <camera.jpg>\n", argv[0]);
@@ -335,6 +404,7 @@ int main(int argc, char **argv) {
     test_face_blur(runner, a);
     test_failures(runner, b);
     test_slots(runner, a, b);
+    test_stage_hook(runner, a);
     std::printf("dct_mode_test: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

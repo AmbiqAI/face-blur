@@ -28,6 +28,9 @@ struct DctModeResult {
 };
 
 typedef bool (*DctInvokeFn)(uint32_t *inference_us);
+typedef void (*DctStageFn)(uint8_t stage);
+
+void dct_mode_set_stage_hook(DctStageFn hook);
 
 #define DCT_MODE_GRID_W 40u
 #define DCT_MODE_GRID_H 30u

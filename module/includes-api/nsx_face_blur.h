@@ -99,6 +99,15 @@ nsx_fb_status_t nsx_face_blur_downsample_half(const uint16_t *src, uint16_t widt
 /* Called from long-running work (decode, inference, capture wait); keep it short. NULL = none. */
 void nsx_face_blur_set_idle(void (*idle)(void));
 
+/* Pipeline stages passed to the stage hook; the values match nsx_power_monitor_state_t. */
+#define NSX_FB_STAGE_IDLE 0u      /* outside frame processing, including the capture wait */
+#define NSX_FB_STAGE_DECODE 1u    /* entropy decode and model input preparation */
+#define NSX_FB_STAGE_POST 2u      /* weights, coefficient blur and re-encode */
+#define NSX_FB_STAGE_INFERENCE 3u
+
+/* Called at every stage boundary of a frame (JPEG-domain build only); keep it to a few instructions. NULL = none. */
+void nsx_face_blur_set_stage_hook(void (*hook)(uint8_t stage));
+
 nsx_fb_status_t nsx_face_blur_stats(nsx_fb_stats_t *stats);
 
 uint32_t nsx_face_blur_crc32(const void *data, uint32_t bytes);

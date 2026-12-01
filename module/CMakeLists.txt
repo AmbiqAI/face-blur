@@ -3,6 +3,8 @@ nsx_require_target(nsx::soc_hal nsx-face-blur)
 nsx_require_target(nsx::helia_rt nsx-face-blur)
 nsx_require_target(nsx::cmsis_nn nsx-face-blur)
 
+option(NSX_FB_HP1 "Apollo330P/510L: run at HP1 (192 MHz) instead of HP2 (250 MHz)" OFF)
+
 # Board table. Camera IOM: the block the board pins out for the Arducam.
 # TCM arena: only parts with enough tightly coupled memory. Camera batch:
 # Apollo4 Plus has 1 MB of shared SRAM against 3 MB on the Apollo5 family.
@@ -15,8 +17,13 @@ elseif(NSX_BOARD MATCHES "^apollo(330mP|510dL)_evb$")
     set(NSX_FB_CAMERA_IOM_DEFAULT 0)
     set(NSX_FB_TCM_ARENA 0)
     # NSX_POWER_PERF_HIGH is HP1 (192 MHz) on these parts; the app selects NSX_POWER_PERF_MAX (HP2, PLL, 250 MHz).
-    set(NSX_FB_CPU_MHZ 250)
-    set(NSX_FB_PERF_MAX 1)
+    if(NSX_FB_HP1)
+        set(NSX_FB_CPU_MHZ 192)
+        set(NSX_FB_PERF_MAX 0)
+    else()
+        set(NSX_FB_CPU_MHZ 250)
+        set(NSX_FB_PERF_MAX 1)
+    endif()
     # Depthwise pads three input rows at a time (largest ring 9 KB); the rest of DTCM stages weights.
     set(NSX_FB_DW_TCM_SCRATCH_BYTES 12288)
     set(NSX_FB_WEIGHT_POOL_BYTES 110592)
