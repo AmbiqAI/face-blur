@@ -94,6 +94,22 @@ endforeach()
 
 add_executable(nsx_face_blur_app src/main.c)
 target_compile_definitions(nsx_face_blur_app PRIVATE NSX_FB_USB_HALF_RES=${NSX_FB_USB_HALF_RES})
+option(NSX_FB_POWER_BENCH "Power bench: no USB/ITM, stage on the power-monitor GPIOs" OFF)
+target_compile_definitions(nsx_face_blur_app PRIVATE NSX_FB_POWER_BENCH=$<BOOL:${NSX_FB_POWER_BENCH}>)
+set(NSX_FB_BENCH_IMAGE "" CACHE FILEPATH "Power bench: process this camera JPEG in a loop instead of the camera")
+if(NSX_FB_BENCH_IMAGE)
+    if(NOT NSX_FB_POWER_BENCH)
+        message(FATAL_ERROR "NSX_FB_BENCH_IMAGE needs NSX_FB_POWER_BENCH=ON")
+    endif()
+    if(NOT EXISTS "${NSX_FB_BENCH_IMAGE}")
+        message(FATAL_ERROR "NSX_FB_BENCH_IMAGE not found: ${NSX_FB_BENCH_IMAGE}")
+    endif()
+    target_sources(nsx_face_blur_app PRIVATE src/bench_image.S)
+    set_source_files_properties(src/bench_image.S PROPERTIES
+        COMPILE_DEFINITIONS "NSX_FB_BENCH_IMAGE_PATH=\"${NSX_FB_BENCH_IMAGE}\""
+        OBJECT_DEPENDS "${NSX_FB_BENCH_IMAGE}")
+    target_compile_definitions(nsx_face_blur_app PRIVATE NSX_FB_BENCH_IMAGE=1)
+endif()
 target_link_libraries(nsx_face_blur_app PRIVATE
     nsx::board
     nsx::runtime_core

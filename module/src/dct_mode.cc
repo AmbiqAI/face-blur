@@ -191,6 +191,19 @@ bool fallback(const jpeg_dct_info_t &info, int slot, DctModeResult *result) {
     return true;
 }
 
+DctStageFn g_stage_hook = nullptr;
+
+void report_stage(uint8_t stage) {
+    if (g_stage_hook != nullptr) {
+        g_stage_hook(stage);
+    }
+}
+
+/* Every exit from dct_mode_process reports idle, so a failed frame never leaves a stage asserted. */
+struct StageIdleOnExit {
+    ~StageIdleOnExit() { report_stage(0u); }
+};
+
 }  // namespace
 
 bool dct_mode_configure(float score_threshold, uint8_t strength, bool drop_on_failure, char *why, size_t why_len) {
@@ -267,6 +280,8 @@ bool dct_mode_process(const uint8_t *jpeg, uint32_t jpeg_bytes, ModelRunner &run
         ++g_dropped; /* the older, never-sent frame is replaced */
     }
     g_state[slot] = SlotState::kEmpty;
+    const StageIdleOnExit stage_guard;
+    report_stage(1u);
     DctModeTimings &t = result->timings;
     uint32_t mark = cycles();
     jpeg_dct_info_t info;
@@ -299,7 +314,9 @@ bool dct_mode_process(const uint8_t *jpeg, uint32_t jpeg_bytes, ModelRunner &run
         std::memset(static_cast<int8_t *>(in.data) + pad, g_input_lut[128], kInputBytes - pad);
     }
     t.preprocess_us = nsxv_cycles_to_us(cycles() - mark);
+    report_stage(3u);
     ok = ok && !FAULT(2u) && invoke(&t.inference_us);
+    report_stage(2u);
 
     mark = cycles();
     int32_t set = ok ? block_weights(runner) : -1;
@@ -371,6 +388,10 @@ const uint8_t *dct_mode_claim_send(int *slot, uint32_t *bytes) {
         *bytes = g_len[best];
     }
     return g_out[best];
+}
+
+void dct_mode_set_stage_hook(DctStageFn hook) {
+    g_stage_hook = hook;
 }
 
 void dct_mode_release(int slot) {

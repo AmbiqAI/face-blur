@@ -378,6 +378,14 @@ extern "C" void nsx_face_blur_set_idle(void (*idle)(void)) {
     g_idle = idle;
 }
 
+extern "C" void nsx_face_blur_set_stage_hook(void (*hook)(uint8_t stage)) {
+#if NSX_FB_DCT
+    dct_mode_set_stage_hook(hook);
+#else
+    (void)hook;
+#endif
+}
+
 extern "C" nsx_fb_status_t nsx_face_blur_stats(nsx_fb_stats_t *stats) {
     if (stats == nullptr) {
         return NSX_FB_E_ARG;

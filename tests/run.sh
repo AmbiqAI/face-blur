@@ -83,4 +83,4 @@ c++ -std=c++17 -O1 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-reco
 "$OUT/dct_mode_test" tests/fixtures/camera/ov5640_0.jpg tests/fixtures/camera/ov5640_1.jpg
 
 node --test tests/web_parser.test.mjs
-"$ROOT/tools/.venv/bin/python" -m pytest -q tests/test_view.py tests/test_jpegdct.py
+"$ROOT/tools/.venv/bin/python" -m pytest -q tests/test_view.py tests/test_jpegdct.py tests/test_power_capture.py
