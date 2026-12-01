@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: LicenseRef-Ambiq-Hardware-Only
 cmake_minimum_required(VERSION 3.24)
 project(nsx_face_blur_app LANGUAGES C CXX ASM)
 
