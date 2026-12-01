@@ -17,7 +17,9 @@ elseif(NSX_BOARD MATCHES "^apollo(330mP|510dL)_evb$")
     # NSX_POWER_PERF_HIGH is HP1 (192 MHz) on these parts; the app selects NSX_POWER_PERF_MAX (HP2, PLL, 250 MHz).
     set(NSX_FB_CPU_MHZ 250)
     set(NSX_FB_PERF_MAX 1)
-    set(NSX_FB_DW_TCM_SCRATCH_BYTES 73728)
+    # Depthwise pads three input rows at a time (largest ring 9 KB); the rest of DTCM stages weights.
+    set(NSX_FB_DW_TCM_SCRATCH_BYTES 12288)
+    set(NSX_FB_WEIGHT_POOL_BYTES 110592)
     set(NSX_FB_CAMERA_BATCH_BYTES 163840)
 elseif(NSX_BOARD MATCHES "^apollo4p(_blue_(kbr|kxr))?_evb$")
     message(FATAL_ERROR "nsx-face-blur: face_blur_soft256_v2 needs a 320 KB tensor arena, which does not fit "
@@ -38,8 +40,24 @@ if(NOT DEFINED NSX_FB_CAMERA_TCB_SRAM)
     set(NSX_FB_CAMERA_TCB_SRAM 0)
 endif()
 set(NSX_FB_CAMERA_IOM "${NSX_FB_CAMERA_IOM_DEFAULT}" CACHE STRING "IOM module the Arducam is wired to")
+# The pipeline is slower than the camera: capture one frame per trigger and always use the newest frame,
+# so the stream lags by about one frame period instead of a backlog of batched frames.
+option(NSX_FB_CAMERA_NEWEST_FRAME "Deliver the newest camera frame (one frame per trigger)" ON)
+if(NSX_FB_CAMERA_NEWEST_FRAME)
+    set(NSX_FB_CAMERA_BATCH_FRAMES 1)
+else()
+    set(NSX_FB_CAMERA_BATCH_FRAMES 4)
+endif()
 
-set(NSX_FB_MODEL "${CMAKE_CURRENT_LIST_DIR}/model/face_blur_soft256_v2_int8.tflite")
+# DCT: blur in the JPEG domain (no pixel decode; the model reads DCT coefficients, frames leave as JPEG).
+option(NSX_FB_DCT "Blur in the JPEG DCT domain instead of decoding to pixels" ON)
+# Debug: reserve arena space so g_fast_dw_check (SWD) can compare the fast depthwise kernel with the stock one.
+option(NSX_FB_DW_CHECK "Reserve arena for the depthwise kernel comparison (debug)" OFF)
+if(NSX_FB_DCT)
+    set(NSX_FB_MODEL "${CMAKE_CURRENT_LIST_DIR}/model/face_blur_dct_int8.tflite")
+else()
+    set(NSX_FB_MODEL "${CMAKE_CURRENT_LIST_DIR}/model/face_blur_soft256_v2_int8.tflite")
+endif()
 if(NOT EXISTS "${NSX_FB_MODEL}")
     message(FATAL_ERROR "nsx-face-blur: model not found: ${NSX_FB_MODEL}")
 endif()
@@ -60,12 +78,15 @@ set(NSX_FB_JPEGDEC "${CMAKE_CURRENT_LIST_DIR}/third_party/jpegdec")
 add_library(nsx_face_blur STATIC
     ${NSX_FB_SRC}/nsx_face_blur.cc
     ${NSX_FB_SRC}/face_mode.cc
+    ${NSX_FB_SRC}/dct_mode.cc
+    ${NSX_FB_SRC}/jpeg_dct.c
     ${NSX_FB_SRC}/face_blur.c
     ${NSX_FB_SRC}/face_seg.c
     ${NSX_FB_SRC}/frame_resample.c
     ${NSX_FB_SRC}/preprocess.cc
     ${NSX_FB_SRC}/model_runner.cc
     ${NSX_FB_SRC}/weight_stage.cc
+    ${NSX_FB_SRC}/weight_pool.cc
     ${NSX_FB_SRC}/fast_dwconv.cc
     ${NSX_FB_SRC}/fast_conv.cc
     ${NSX_FB_SRC}/nn_kernels.c
@@ -107,9 +128,13 @@ target_compile_definitions(nsx_face_blur PRIVATE
     NSXV_CPU_MHZ=${NSX_FB_CPU_MHZ}
     NSXV_CAMERA_IOM=${NSX_FB_CAMERA_IOM}
     NSX_FB_TCM_ARENA=${NSX_FB_TCM_ARENA}
+    NSX_FB_DCT=$<BOOL:${NSX_FB_DCT}>
     CAMERA_BATCH_BYTES=${NSX_FB_CAMERA_BATCH_BYTES}u
+    CAMERA_BATCH_FRAMES=${NSX_FB_CAMERA_BATCH_FRAMES}u
+    CAMERA_NEWEST_FRAME=$<BOOL:${NSX_FB_CAMERA_NEWEST_FRAME}>
     NSX_FB_WEIGHT_POOL_BYTES=${NSX_FB_WEIGHT_POOL_BYTES}u
     NSX_FB_DW_TCM_SCRATCH_BYTES=${NSX_FB_DW_TCM_SCRATCH_BYTES}u
+    NSX_FB_DW_CHECK=$<BOOL:${NSX_FB_DW_CHECK}>
     NSX_FB_CAMERA_TCB_SRAM=${NSX_FB_CAMERA_TCB_SRAM}
     NSX_FB_MODEL_SIZE=${NSX_FB_MODEL_SIZE}u
     NSX_FB_MODEL_CRC32=${NSX_FB_MODEL_CRC32}u

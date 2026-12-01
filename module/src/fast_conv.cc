@@ -19,6 +19,7 @@ extern "C" {
 volatile uint32_t g_fast_conv_check = 0u;
 volatile uint32_t g_fast_conv_mismatch = 0u;
 volatile uint32_t g_fast_conv_layers = 0u;
+volatile uint32_t g_fast_conv_checked = 0u;
 }
 
 namespace {
@@ -171,6 +172,7 @@ TfLiteStatus Eval(TfLiteContext *context, TfLiteNode *node) {
             sum_stock = sum_stock * 31u + static_cast<uint8_t>(out[i]);
         }
         g_fast_conv_mismatch = g_fast_conv_mismatch + (sum_fast != sum_stock ? 1u : 0u);
+        g_fast_conv_checked = g_fast_conv_checked + 1u;
     }
     return kTfLiteOk;
 }

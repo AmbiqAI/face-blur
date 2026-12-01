@@ -39,7 +39,7 @@
       color: var(--ink);
       font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
     }
-    main { max-width: 760px; margin: 0 auto; padding: 32px 16px; }
+    main { max-width: 1120px; margin: 0 auto; padding: 32px 16px; }
     header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
     h1 { margin: 0; font-size: 20px; font-weight: 600; }
     button {
@@ -56,7 +56,10 @@
     }
     button:disabled { opacity: 0.5; cursor: default; }
     button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .stage {
+    [hidden] { display: none !important; }
+    .layout { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+    @media (min-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr) 340px; } }
+    .video {
       position: relative;
       aspect-ratio: 4 / 3;
       overflow: hidden;
@@ -65,14 +68,38 @@
       background: var(--surface);
     }
     canvas { display: block; width: 100%; height: 100%; }
-    #empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
-    [hidden] { display: none !important; }
+    #empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--muted); }
     #notice { margin: 12px 0 0; }
     #notice[data-tone="warn"] { color: var(--warn); }
     #notice[data-tone="error"] { color: var(--error); }
-    dl { display: flex; flex-wrap: wrap; gap: 8px 40px; margin: 16px 0 0; }
-    dt { color: var(--muted); font-size: 13px; }
-    dd { margin: 0; font-size: 18px; font-variant-numeric: tabular-nums; }
+    .panel { display: grid; gap: 12px; }
+    .card { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 14px 16px; }
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 0; }
+    .stats div { min-width: 0; }
+    dt { color: var(--muted); font-size: 12px; }
+    dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
+    .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--line); margin-bottom: 12px; }
+    .bar span { display: block; height: 100%; }
+    .group { margin: 10px 0 2px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+    .group:first-child { margin-top: 0; }
+    .row {
+      display: grid;
+      grid-template-columns: 10px minmax(0, 1fr) 52px 40px;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .row .swatch { width: 10px; height: 10px; border-radius: 2px; }
+    .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row .ms, .row .pct { text-align: right; }
+    .row .pct { color: var(--muted); }
+    .row.total { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); font-weight: 600; }
+    .row.parallel { color: var(--muted); }
+    .placeholder { color: var(--muted); font-size: 13px; }
+    .note { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
   </style>
 </head>
 <body>
@@ -81,16 +108,30 @@
       <h1>Face Blur</h1>
       <button id="connect" type="button">Connect</button>
     </header>
-    <div class="stage">
-      <canvas id="frame" width="320" height="240" hidden></canvas>
-      <div id="empty">Connect the board to start the video.</div>
+    <div class="layout">
+      <div>
+        <div class="video">
+          <canvas id="frame" width="320" height="240" hidden></canvas>
+          <div id="empty">Connect the board to start the video.</div>
+        </div>
+        <p id="notice" role="status" hidden></p>
+      </div>
+      <aside class="panel">
+        <dl class="card stats">
+          <div><dt>Frame rate</dt><dd id="fps">–</dd></div>
+          <div><dt>Inference</dt><dd id="inference">–</dd></div>
+          <div><dt>Regions</dt><dd id="regions">–</dd></div>
+          <div><dt>Latency</dt><dd id="latency">–</dd></div>
+        </dl>
+        <section class="card">
+          <h2>Latency per frame (ms)</h2>
+          <div class="bar" id="latency-bar"></div>
+          <div id="latency-rows"><p class="placeholder">Waiting for frames.</p></div>
+          <p class="note">One-second averages from the board's timers. Parallel stages overlap the pipeline and are
+            not part of the frame time.</p>
+        </section>
+      </aside>
     </div>
-    <p id="notice" role="status" hidden></p>
-    <dl>
-      <div><dt>Frame rate</dt><dd id="fps">–</dd></div>
-      <div><dt>Inference</dt><dd id="inference">–</dd></div>
-      <div><dt>Blurred regions</dt><dd id="regions">–</dd></div>
-    </dl>
   </main>
   <script type="module" src="./app.js"></script>
 </body>

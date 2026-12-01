@@ -2,8 +2,8 @@
 /*
  * DEPTHWISE_CONV_2D registration that routes 3x3 int8 layers (depth
  * multiplier 1, or a single input channel) to nn_dwconv3x3_s8 and everything
- * else to the stock kernel. Weights are prepared once at Prepare; the
- * zero-point-padded input lives in an arena scratch buffer.
+ * else to the stock kernel. Weights are prepared once at Prepare; the kernel
+ * pads three input rows at a time into a small ring (DTCM when it fits).
  */
 #include "fast_dwconv.h"
 
@@ -16,11 +16,16 @@
 #include "tensorflow/lite/micro/kernels/depthwise_conv.h"
 #include "tensorflow/lite/micro/kernels/kernel_util.h"
 
+#ifndef NSX_FB_DW_CHECK
+#define NSX_FB_DW_CHECK 0
+#endif
+
 extern "C" {
-/* Debug over SWD: 1 = also run the stock kernel and count differing bytes. */
+/* Debug over SWD, NSX_FB_DW_CHECK builds only: 1 = also run the stock kernel and count differing bytes. */
 volatile uint32_t g_fast_dw_check = 0u;
 volatile uint32_t g_fast_dw_mismatch = 0u;
 volatile uint32_t g_fast_dw_layers = 0u;
+volatile uint32_t g_fast_dw_checked = 0u;
 }
 
 namespace {
@@ -30,7 +35,7 @@ constexpr int kKernelSize = 3;
 #ifndef NSX_FB_DW_TCM_SCRATCH_BYTES
 #define NSX_FB_DW_TCM_SCRATCH_BYTES 0u
 #endif
-/* Parts whose arena is in shared SRAM: the padded input of layers that fit is built in DTCM
+/* Parts whose arena is in shared SRAM: the padded-row ring of layers that fit is built in DTCM
  * (default .bss) instead of the arena scratch, so the 3x3 window loads hit tightly coupled memory. */
 constexpr size_t kTcmScratchBytes = NSX_FB_DW_TCM_SCRATCH_BYTES;
 int8_t g_tcm_scratch[kTcmScratchBytes != 0u ? kTcmScratchBytes : 16u] __attribute__((aligned(16)));
@@ -40,8 +45,9 @@ struct FastDwData {
     bool fast;
     nn_dwconv3x3_params_t params;
     nn_dwconv3x3_weights_t weights;
-    int scratch_index;
+    int scratch_index;   /* ring, when it does not fit the DTCM scratch */
     size_t scratch_bytes;
+    int check_index;     /* NSX_FB_DW_CHECK: output-sized buffer for the stock-kernel comparison, else -1 */
 };
 
 TFLMRegistration g_stock;
@@ -73,8 +79,8 @@ T *Persistent(TfLiteContext *context, size_t bytes) {
 
 /* Weights and tables: DTCM pool first, arena otherwise. */
 template <typename T>
-T *Staged(TfLiteContext *context, size_t bytes) {
-    void *pool = weight_stage_alloc(bytes);
+T *Staged(TfLiteContext *context, size_t bytes, uint32_t positions) {
+    void *pool = weight_stage_alloc_for(bytes, positions);
     return pool != nullptr ? static_cast<T *>(pool) : Persistent<T>(context, bytes);
 }
 
@@ -147,21 +153,33 @@ TfLiteStatus Prepare(TfLiteContext *context, TfLiteNode *node) {
         if (data->fast) {
             nn_dwconv3x3_weights_t &w = data->weights;
             const size_t table = nn_dwconv3x3_s8_table_bytes(&p);
-            w.filter = Staged<int16_t>(context, nn_dwconv3x3_s8_filter_bytes(&p));
-            w.bias = Staged<int32_t>(context, table);
-            w.mult = Staged<int32_t>(context, table);
-            w.shift = Staged<int32_t>(context, table);
+            const uint32_t positions = static_cast<uint32_t>(p.out_h) * static_cast<uint32_t>(p.out_w);
+            w.filter = Staged<int16_t>(context, nn_dwconv3x3_s8_filter_bytes(&p), positions);
+            w.bias = Staged<int32_t>(context, table, positions);
+            w.mult = Staged<int32_t>(context, table, positions);
+            w.shift = Staged<int32_t>(context, table, positions);
             data->scratch_bytes = nn_dwconv3x3_s8_scratch_bytes(&p);
+            data->scratch_index = -1;
+            data->check_index = -1;
             data->fast = w.filter != nullptr && w.bias != nullptr && w.mult != nullptr &&
                          w.shift != nullptr &&
-                         context->RequestScratchBufferInArena(context, data->scratch_bytes,
-                                                              &data->scratch_index) == kTfLiteOk &&
+                         (data->scratch_bytes <= kTcmScratchBytes ||
+                          context->RequestScratchBufferInArena(context, data->scratch_bytes,
+                                                               &data->scratch_index) == kTfLiteOk) &&
                          nn_dwconv3x3_s8_prepare(
                              &p, tflite::GetTensorData<int8_t>(filter),
                              tflite::GetTensorData<int32_t>(bias),
                              conv.per_channel_output_multiplier,
                              conv.per_channel_output_shift, &w) == 0;
         }
+#if NSX_FB_DW_CHECK
+        /* Debug builds only: the buffer counts toward the arena peak. Without it the comparison is skipped. */
+        if (data->fast &&
+            context->RequestScratchBufferInArena(context, static_cast<size_t>(p.out_h) * p.out_w * p.channels,
+                                                 &data->check_index) != kTfLiteOk) {
+            data->check_index = -1;
+        }
+#endif
         if (data->fast) {
             g_fast_dw_layers = g_fast_dw_layers + 1u;
         }
@@ -185,7 +203,7 @@ TfLiteStatus Eval(TfLiteContext *context, TfLiteNode *node) {
         tflite::micro::GetEvalInput(context, node, tflite::kDepthwiseConvInputTensor);
     TfLiteEvalTensor *output =
         tflite::micro::GetEvalOutput(context, node, tflite::kDepthwiseConvOutputTensor);
-    auto *scratch = data->scratch_bytes <= kTcmScratchBytes
+    auto *scratch = data->scratch_index < 0
                         ? g_tcm_scratch
                         : static_cast<int8_t *>(context->GetScratchBuffer(context, data->scratch_index));
     TF_LITE_ENSURE(context, input != nullptr && output != nullptr && scratch != nullptr);
@@ -194,20 +212,20 @@ TfLiteStatus Eval(TfLiteContext *context, TfLiteNode *node) {
                                             tflite::micro::GetTensorData<int8_t>(input),
                                             scratch, out) == 0);
 
-    if (g_fast_dw_check != 0u) {
-        /* The scratch buffer is free again: park the fast result there and
-         * compare it with the stock kernel's. */
+    if (g_fast_dw_check != 0u && data->check_index >= 0) {
+        /* Park the fast result and compare it with the stock kernel's. */
         const size_t bytes = static_cast<size_t>(data->params.out_h) * data->params.out_w *
                              data->params.channels;
-        if (bytes <= data->scratch_bytes) {
-            std::memcpy(scratch, out, bytes);
-            TF_LITE_ENSURE_STATUS(RunStock(context, node));
-            uint32_t mismatches = 0u;
-            for (size_t i = 0u; i < bytes; ++i) {
-                mismatches += scratch[i] != out[i] ? 1u : 0u;
-            }
-            g_fast_dw_mismatch = g_fast_dw_mismatch + mismatches;
+        auto *saved = static_cast<int8_t *>(context->GetScratchBuffer(context, data->check_index));
+        TF_LITE_ENSURE(context, saved != nullptr);
+        std::memcpy(saved, out, bytes);
+        TF_LITE_ENSURE_STATUS(RunStock(context, node));
+        uint32_t mismatches = 0u;
+        for (size_t i = 0u; i < bytes; ++i) {
+            mismatches += saved[i] != out[i] ? 1u : 0u;
         }
+        g_fast_dw_mismatch = g_fast_dw_mismatch + mismatches;
+        g_fast_dw_checked = g_fast_dw_checked + 1u;
     }
     return kTfLiteOk;
 }

@@ -149,7 +149,7 @@ bool ModelRunner::describe_input() {
         width <= 0 || height <= 0 ||
         width > static_cast<int>(NSXV_INPUT_MAX_DIM) ||
         height > static_cast<int>(NSXV_INPUT_MAX_DIM) ||
-        (channels != 1 && channels != 3)) {
+        channels < 1 || channels > 255) {
         std::strncpy(last_error_, "unsupported input size or type", sizeof(last_error_) - 1u);
         return false;
     }

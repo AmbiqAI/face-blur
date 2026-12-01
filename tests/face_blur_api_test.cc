@@ -129,6 +129,7 @@ uint32_t camera_port_recover(void) { ++g_recover_calls; return g_cam_recover; }
 uint32_t camera_port_bus_hz(void) { return 6000000u; }
 uint8_t camera_port_init_stage(void) { return 6u; }
 void camera_port_service(void) {}
+uint32_t camera_port_last_frame_age_us(void) { return 0u; }
 uint32_t camera_port_capture_jpeg(uint8_t *b, uint32_t c, uint32_t *n, uint32_t *, uint32_t *, camera_port_idle_cb_t,
                                   camera_port_progress_cb_t) {
     if (g_cam_capture != 0u) {

@@ -6,9 +6,14 @@ import sys
 import time
 import zlib
 
-MAGIC = 0x31564246
-HEADER = struct.Struct("<IHHIIIHBBII")
+MAGIC = 0x33564246  # "FBV3"
+TIMING_FIELDS = ("capture_wait", "camera_transfer", "decode", "preprocess", "inference", "postprocess", "blur",
+                 "pipeline", "downsample", "crc", "usb_send", "frame_period", "encode", "frame_age")
+HEADER = struct.Struct("<IHHIIIHBB" + "I" * len(TIMING_FIELDS))
+assert HEADER.size == 80
 FLAG_FALLBACK = 0x01
+FLAG_JPEG = 0x02
+MAX_JPEG = 64 * 1024
 FLAG_CAMERA_DOWN = 0x40
 FLAG_MODEL_FAILED = 0x80
 MAX_PAYLOAD = 320 * 240 * 2
@@ -41,8 +46,11 @@ class FrameParser:
             if len(self.buf) < HEADER.size:
                 return out
             fields = HEADER.unpack_from(self.buf)
-            _, w, h, seq, size, crc, fps, regions, flags, inf_us, total_us = fields
-            if size > MAX_PAYLOAD or (size and size != w * h * 2):
+            _, w, h, seq, size, crc, fps, regions, flags = fields[:9]
+            timings_ms = {k: v / 1000.0 for k, v in zip(TIMING_FIELDS, fields[9:])}
+            jpeg = bool(flags & FLAG_JPEG)
+            bad = (not 4 <= size <= MAX_JPEG or not w or not h) if jpeg else (size > MAX_PAYLOAD or (size and size != w * h * 2))
+            if bad:
                 self.resyncs += 1
                 del self.buf[:4]
                 continue
@@ -53,8 +61,11 @@ class FrameParser:
             if size and zlib.crc32(payload) != crc:
                 self.crc_errors += 1
                 continue
+            if jpeg and not (payload[:2] == b"\xff\xd8" and payload[-2:] == b"\xff\xd9"):
+                self.crc_errors += 1
+                continue
             out.append(dict(width=w, height=h, sequence=seq, payload=payload, fps=fps / 100.0, regions=regions,
-                            flags=flags, inference_ms=inf_us / 1000.0, total_ms=total_us / 1000.0))
+                            flags=flags, jpeg=jpeg, timings_ms=timings_ms))
 
 
 def rgb565_to_bgr(payload, width, height):
@@ -65,6 +76,18 @@ def rgb565_to_bgr(payload, width, height):
     g = ((v >> 5) & 0x3F) * 255 // 63
     b = (v & 0x1F) * 255 // 31
     return np.dstack((b, g, r)).astype("uint8")
+
+
+def frame_to_bgr(frame):
+    if frame["jpeg"]:
+        import cv2
+        import numpy as np
+
+        image = cv2.imdecode(np.frombuffer(frame["payload"], np.uint8), cv2.IMREAD_COLOR)
+        if image is None:
+            raise ValueError("undecodable JPEG frame")
+        return image
+    return rgb565_to_bgr(frame["payload"], frame["width"], frame["height"])
 
 
 def status_text(frame):
@@ -131,13 +154,13 @@ def main():
                     continue
                 received += 1
                 last = frame
-                image = rgb565_to_bgr(frame["payload"], frame["width"], frame["height"]) if cv2 else None
+                image = frame_to_bgr(frame) if cv2 else None
                 if args.save and not saved:
                     cv2.imwrite(args.save, image)
                     saved = True
                 if not args.no_window:
                     shown = cv2.resize(image, None, fx=args.scale, fy=args.scale, interpolation=cv2.INTER_NEAREST)
-                    label = f"device {frame['fps']:.1f} fps  inf {frame['inference_ms']:.1f} ms  regions {frame['regions']}"
+                    label = f"device {frame['fps']:.1f} fps  inf {frame['timings_ms']['inference']:.1f} ms  regions {frame['regions']}"
                     if frame["flags"] & FLAG_FALLBACK:
                         label += "  FALLBACK"
                     cv2.putText(shown, label, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1, cv2.LINE_AA)
@@ -158,8 +181,9 @@ def main():
     print(f"received {received} frames in {elapsed:.1f} s = {received / elapsed:.1f} fps on the viewer, "
           f"crc_errors {parser.crc_errors}, resyncs {parser.resyncs}")
     if last:
-        print(f"last frame {last['width']}x{last['height']}: device {last['fps']:.2f} fps, "
-              f"inference {last['inference_ms']:.1f} ms, pipeline {last['total_ms']:.1f} ms, regions {last['regions']}")
+        t = last["timings_ms"]
+        print(f"last frame {last['width']}x{last['height']}: device {last['fps']:.2f} fps, regions {last['regions']}")
+        print("  " + ", ".join(f"{k} {v:.1f} ms" for k, v in t.items()))
     return 0 if received else 1
 
 

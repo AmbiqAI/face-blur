@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 
 import {
   FLAG_CAMERA_DOWN,
+  FLAG_JPEG,
+  MAX_JPEG_BYTES,
   FLAG_MODEL_FAILED,
   FaceBlurSession,
   FrameParser,
   HEADER_BYTES,
   MAX_PAYLOAD_BYTES,
+  TIMING_FIELDS,
   WIRE_MAGIC,
   crc32,
   findVendorInterface,
@@ -27,8 +31,7 @@ function packet({ width = 2, height = 1, payload = Uint8Array.of(0, 0xf8, 0xe0, 
   view.setUint16(20, 2174, true);
   view.setUint8(22, 2);
   view.setUint8(23, flags);
-  view.setUint32(24, 24600, true);
-  view.setUint32(28, 43600, true);
+  TIMING_FIELDS.forEach((_, i) => view.setUint32(24 + 4 * i, 1000 * (i + 1) + 500, true));
   out.set(payload, HEADER_BYTES);
   return out;
 }
@@ -44,7 +47,47 @@ test("parses a complete frame", () => {
   assert.equal(frame.sequence, 7);
   assert.equal(frame.deviceFps, 21.74);
   assert.equal(frame.regions, 2);
-  assert.equal(frame.inferenceMs, 24.6);
+  assert.equal(HEADER_BYTES, 24 + 4 * TIMING_FIELDS.length);
+  TIMING_FIELDS.forEach((name, i) => assert.equal(frame.timingsMs[name], i + 1.5, name));
+  assert.equal(frame.timingsMs.inference, 5.5);
+  assert.equal(frame.timingsMs.usbSend, 11.5);
+  assert.equal(frame.timingsMs.encode, 13.5);
+  assert.equal(frame.timingsMs.frameAge, 14.5);
+  assert.equal(frame.jpeg, false);
+});
+
+test("parses a JPEG frame and checks its bounds and markers", () => {
+  const jpeg = new Uint8Array(readFileSync(new URL("./fixtures/camera/ov5640_0.jpg", import.meta.url)));
+  const [frame] = new FrameParser().feed(packet({ width: 320, height: 240, payload: jpeg, flags: FLAG_JPEG }));
+  assert.equal(frame.jpeg, true);
+  assert.deepEqual([...frame.payload], [...jpeg]);
+  const noMarkers = new FrameParser();
+  assert.deepEqual(noMarkers.feed(packet({ width: 320, height: 240, payload: new Uint8Array(64), flags: FLAG_JPEG })), []);
+  assert.equal(noMarkers.crcErrors, 1);
+  const big = new Uint8Array(MAX_JPEG_BYTES + 2);
+  big.set([0xff, 0xd8]);
+  big.set([0xff, 0xd9], big.length - 2);
+  const oversized = new FrameParser();
+  const bigPacket = packet({ width: 320, height: 240, payload: big, flags: FLAG_JPEG });
+  for (let i = 0; i < bigPacket.length; i += 16384) assert.deepEqual(oversized.feed(bigPacket.subarray(i, i + 16384)), []);
+  assert.ok(oversized.resyncs >= 1);
+  assert.deepEqual(new FrameParser().feed(packet({ width: 320, height: 240, payload: new Uint8Array(0), crc: 0, flags: FLAG_JPEG })), []);
+});
+
+test("rejects the old FBV2 header", () => {
+  const data = packet();
+  new DataView(data.buffer).setUint32(0, 0x32564246, true);
+  const parser = new FrameParser();
+  assert.deepEqual(parser.feed(data), []);
+  assert.ok(parser.resyncs >= 1);
+});
+
+test("keeps all-ones timings without overflow", () => {
+  const data = packet();
+  const view = new DataView(data.buffer);
+  TIMING_FIELDS.forEach((_, i) => view.setUint32(24 + 4 * i, 0xffffffff, true));
+  const [frame] = new FrameParser().feed(data);
+  assert.equal(frame.timingsMs.framePeriod, 0xffffffff / 1000);
 });
 
 test("reassembles a frame split across reads", () => {

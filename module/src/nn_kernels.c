@@ -19,12 +19,6 @@ static int32_t reorder8(int32_t c, int32_t n8) {
     return (c & ~7) + ((within & 1) ? 4 + (within >> 1) : (within >> 1));
 }
 
-static int32_t padded_h(const nn_dwconv3x3_params_t *p) {
-    const int32_t needed = (p->out_h - 1) * p->stride_h + 3;
-    const int32_t with_top = p->in_h + p->pad_h;
-    return needed > with_top ? needed : with_top;
-}
-
 static int32_t padded_w(const nn_dwconv3x3_params_t *p) {
     const int32_t needed = (p->out_w - 1) * p->stride_w + 3;
     const int32_t with_left = p->in_w + p->pad_w;
@@ -61,10 +55,9 @@ size_t nn_dwconv3x3_s8_table_bytes(const nn_dwconv3x3_params_t *p) {
     return ((size_t)p->channels + 8u) * sizeof(int32_t);
 }
 
+/* Three zero-point-padded input rows: the window of one output row. */
 size_t nn_dwconv3x3_s8_scratch_bytes(const nn_dwconv3x3_params_t *p) {
-    const size_t padded = (size_t)padded_h(p) * (size_t)padded_w(p) * (size_t)p->in_c;
-    const size_t output = (size_t)p->out_h * (size_t)p->out_w * (size_t)p->channels;
-    return padded > output ? padded : output;
+    return 3u * (size_t)padded_w(p) * (size_t)p->in_c;
 }
 
 int nn_dwconv3x3_s8_prepare(const nn_dwconv3x3_params_t *p, const int8_t *filter,
@@ -104,25 +97,23 @@ int nn_dwconv3x3_s8_prepare(const nn_dwconv3x3_params_t *p, const int8_t *filter
 }
 
 /* Zero-point padding makes every tap valid: a padded sample contributes
- * zp * f, which the folded bias cancels exactly. */
-static void pad_input(const nn_dwconv3x3_params_t *p, const int8_t *input, int8_t *scratch,
-                      int32_t pw, int32_t ph) {
+ * zp * f, which the folded bias cancels exactly. Writes padded row pr
+ * (padded coordinates) of width pw into row. */
+static void pad_row(const nn_dwconv3x3_params_t *p, const int8_t *input, int32_t pr, int32_t pw,
+                    int8_t *row) {
     const int32_t in_c = p->in_c;
     const int8_t zp = (int8_t)p->input_zero_point;
     const size_t row_bytes = (size_t)pw * (size_t)in_c;
     const size_t in_row_bytes = (size_t)p->in_w * (size_t)in_c;
     const size_t left = (size_t)p->pad_w * (size_t)in_c;
-    int8_t *row = scratch;
-    for (int32_t y = 0; y < ph; ++y, row += row_bytes) {
-        const int32_t sy = y - p->pad_h;
-        if (sy < 0 || sy >= p->in_h) {
-            memset(row, zp, row_bytes);
-            continue;
-        }
-        memset(row, zp, left);
-        memcpy(row + left, input + (size_t)sy * in_row_bytes, in_row_bytes);
-        memset(row + left + in_row_bytes, zp, row_bytes - left - in_row_bytes);
+    const int32_t sy = pr - p->pad_h;
+    if (sy < 0 || sy >= p->in_h) {
+        memset(row, zp, row_bytes);
+        return;
     }
+    memset(row, zp, left);
+    memcpy(row + left, input + (size_t)sy * in_row_bytes, in_row_bytes);
+    memset(row + left + in_row_bytes, zp, row_bytes - left - in_row_bytes);
 }
 
 static inline int32x4_t finish4(int32x4_t acc, int32x4_t mult, int32x4_t shift,
@@ -142,16 +133,14 @@ static inline int32x4_t finish4(int32x4_t acc, int32x4_t mult, int32x4_t shift,
         acc_t = vaddq_s32(acc_t, vmulltq_int_s16(x_, f_));         \
     } while (0)
 
-/* Eight channels [c0, c0 + 8): 16-bit lanes, widening multiplies into even and odd int32
- * accumulators. Each tap loads, multiplies and accumulates before the next, and the
- * requantization tables are read at the end of each pixel: few vector registers are live, so
- * the compiler does not spill. */
-static void dw8(const nn_dwconv3x3_params_t *p, const nn_dwconv3x3_weights_t *w,
-                const int8_t *restrict padded, int32_t pw, int32_t c0, int32_t table,
-                int8_t *restrict output) {
+/* Eight channels [c0, c0 + 8) of one output row: 16-bit lanes, widening multiplies into even and
+ * odd int32 accumulators. Each tap loads, multiplies and accumulates before the next, and the
+ * requantization tables are read at the end of each pixel: few vector registers are live, so the
+ * compiler does not spill. rows[k] is padded window row k. */
+static void dw8_row(const nn_dwconv3x3_params_t *p, const nn_dwconv3x3_weights_t *w,
+                    const int8_t *const rows[3], int32_t c0, int32_t table, int8_t *restrict out) {
     const int32_t channels = p->channels;
-    const int32_t sh = p->stride_h, sw = p->stride_w;
-    const int32_t out_w = p->out_w, out_h = p->out_h;
+    const int32_t out_w = p->out_w;
     const int32_t out_offset = p->output_zero_point;
     const int32_t act_min = p->act_min, act_max = p->act_max;
     const int32_t *restrict bias = w->bias + table;
@@ -159,50 +148,44 @@ static void dw8(const nn_dwconv3x3_params_t *p, const nn_dwconv3x3_weights_t *w,
     const int32_t *restrict shift = w->shift + table;
     const int16_t *restrict f = w->filter + c0;
     const int32_t c = channels;
-    const size_t row_stride = (size_t)pw * (size_t)channels;
-    const size_t step = (size_t)sw * (size_t)channels;
-    for (int32_t oy = 0; oy < out_h; ++oy) {
-        const int8_t *in = padded + (size_t)oy * sh * row_stride + c0;
-        int8_t *out = output + (size_t)oy * out_w * channels + c0;
-        for (int32_t ox = 0; ox < out_w; ++ox, out += channels, in += step) {
-            const int8_t *r0 = in;
-            const int8_t *r1 = in + row_stride;
-            const int8_t *r2 = r1 + row_stride;
-            /* Opaque per pixel: hoisting the loop-invariant filter and table loads out of the
-             * pixel loop would need more vector registers than there are, and spill. */
-            const int16_t *fp = f;
-            const int32_t *tp = bias;
-            __asm__ volatile("" : "+r"(fp), "+r"(tp));
-            const int32_t *mp = mult + (tp - bias);
-            const int32_t *sp = shift + (tp - bias);
-            int32x4_t acc_b = vldrwq_s32(tp);
-            int32x4_t acc_t = vldrwq_s32(tp + 4);
-            DW8_TAP(r0, fp);
-            DW8_TAP(r0 + c, fp + c);
-            DW8_TAP(r0 + 2 * c, fp + 2 * c);
-            DW8_TAP(r1, fp + 3 * c);
-            DW8_TAP(r1 + c, fp + 4 * c);
-            DW8_TAP(r1 + 2 * c, fp + 5 * c);
-            DW8_TAP(r2, fp + 6 * c);
-            DW8_TAP(r2 + c, fp + 7 * c);
-            DW8_TAP(r2 + 2 * c, fp + 8 * c);
-            int32x4_t r_b = arm_requantize_mve_32x4(acc_b, vldrwq_s32(mp), vldrwq_s32(sp));
-            int32x4_t r_t = arm_requantize_mve_32x4(acc_t, vldrwq_s32(mp + 4), vldrwq_s32(sp + 4));
-            r_b = vminq_s32(vmaxq_s32(vaddq_n_s32(r_b, out_offset), vdupq_n_s32(act_min)), vdupq_n_s32(act_max));
-            r_t = vminq_s32(vmaxq_s32(vaddq_n_s32(r_t, out_offset), vdupq_n_s32(act_min)), vdupq_n_s32(act_max));
-            int16x8_t r = vmovnbq_s32(vdupq_n_s16(0), r_b);
-            r = vmovntq_s32(r, r_t);
-            vstrbq_s16(out, r);
-        }
+    const size_t step = (size_t)p->stride_w * (size_t)channels;
+    const int8_t *r0 = rows[0] + c0;
+    const int8_t *r1 = rows[1] + c0;
+    const int8_t *r2 = rows[2] + c0;
+    out += c0;
+    for (int32_t ox = 0; ox < out_w; ++ox, out += channels, r0 += step, r1 += step, r2 += step) {
+        /* Opaque per pixel: hoisting the loop-invariant filter and table loads out of the
+         * pixel loop would need more vector registers than there are, and spill. */
+        const int16_t *fp = f;
+        const int32_t *tp = bias;
+        __asm__ volatile("" : "+r"(fp), "+r"(tp));
+        const int32_t *mp = mult + (tp - bias);
+        const int32_t *sp = shift + (tp - bias);
+        int32x4_t acc_b = vldrwq_s32(tp);
+        int32x4_t acc_t = vldrwq_s32(tp + 4);
+        DW8_TAP(r0, fp);
+        DW8_TAP(r0 + c, fp + c);
+        DW8_TAP(r0 + 2 * c, fp + 2 * c);
+        DW8_TAP(r1, fp + 3 * c);
+        DW8_TAP(r1 + c, fp + 4 * c);
+        DW8_TAP(r1 + 2 * c, fp + 5 * c);
+        DW8_TAP(r2, fp + 6 * c);
+        DW8_TAP(r2 + c, fp + 7 * c);
+        DW8_TAP(r2 + 2 * c, fp + 8 * c);
+        int32x4_t r_b = arm_requantize_mve_32x4(acc_b, vldrwq_s32(mp), vldrwq_s32(sp));
+        int32x4_t r_t = arm_requantize_mve_32x4(acc_t, vldrwq_s32(mp + 4), vldrwq_s32(sp + 4));
+        r_b = vminq_s32(vmaxq_s32(vaddq_n_s32(r_b, out_offset), vdupq_n_s32(act_min)), vdupq_n_s32(act_max));
+        r_t = vminq_s32(vmaxq_s32(vaddq_n_s32(r_t, out_offset), vdupq_n_s32(act_min)), vdupq_n_s32(act_max));
+        int16x8_t r = vmovnbq_s32(vdupq_n_s16(0), r_b);
+        r = vmovntq_s32(r, r_t);
+        vstrbq_s16(out, r);
     }
 }
 
-/* Four channels [c0, c0 + 4) in int32 lanes (channel-count tail). */
-static void dw4(const nn_dwconv3x3_params_t *p, const nn_dwconv3x3_weights_t *w,
-                const int8_t *restrict padded, int32_t pw, int32_t c0, int8_t *restrict output) {
+/* Four channels [c0, c0 + 4) of one output row in int32 lanes (channel-count tail). */
+static void dw4_row(const nn_dwconv3x3_params_t *p, const nn_dwconv3x3_weights_t *w,
+                    const int8_t *const rows[3], int32_t c0, int8_t *restrict out) {
     const int32_t channels = p->channels;
-    const int32_t sh = p->stride_h, sw = p->stride_w;
-    const int32_t out_w = p->out_w, out_h = p->out_h;
     const int32x4_t out_offset = vdupq_n_s32(p->output_zero_point);
     const int32x4_t act_min = vdupq_n_s32(p->act_min);
     const int32x4_t act_max = vdupq_n_s32(p->act_max);
@@ -210,62 +193,52 @@ static void dw4(const nn_dwconv3x3_params_t *p, const nn_dwconv3x3_weights_t *w,
     const int32x4_t mult = vldrwq_s32(w->mult + c0);
     const int32x4_t shift = vldrwq_s32(w->shift + c0);
     const int16_t *restrict filter = w->filter + c0;
-    const size_t row_stride = (size_t)pw * (size_t)channels;
-    for (int32_t oy = 0; oy < out_h; ++oy) {
-        const int8_t *in_base = padded + (size_t)oy * sh * row_stride + c0;
-        int8_t *out = output + (size_t)oy * out_w * channels + c0;
-        for (int32_t ox = 0; ox < out_w; ++ox, out += channels) {
-            const int8_t *in = in_base + (size_t)ox * sw * channels;
-            int32x4_t acc = bias;
-            const int16_t *f = filter;
-            for (int32_t ky = 0; ky < 3; ++ky, in += row_stride, f += 3 * channels) {
-                for (int32_t kx = 0; kx < 3; ++kx) {
-                    acc = vaddq_s32(acc, vmulq_s32(vldrbq_s32(in + kx * channels),
-                                                   vldrhq_s32(f + kx * channels)));
-                }
+    const size_t step = (size_t)p->stride_w * (size_t)channels;
+    out += c0;
+    for (int32_t ox = 0; ox < p->out_w; ++ox, out += channels) {
+        int32x4_t acc = bias;
+        const int16_t *f = filter;
+        for (int32_t ky = 0; ky < 3; ++ky, f += 3 * channels) {
+            const int8_t *in = rows[ky] + c0 + (size_t)ox * step;
+            for (int32_t kx = 0; kx < 3; ++kx) {
+                acc = vaddq_s32(acc, vmulq_s32(vldrbq_s32(in + kx * channels), vldrhq_s32(f + kx * channels)));
             }
-            vstrbq_s32(out, finish4(acc, mult, shift, out_offset, act_min, act_max));
         }
+        vstrbq_s32(out, finish4(acc, mult, shift, out_offset, act_min, act_max));
     }
 }
 
-/* Single input channel broadcast to all outputs: one scalar sample per tap,
+/* Single input channel broadcast to all outputs, one output row: one scalar sample per tap,
  * sixteen channels (four accumulators) per pass. */
-static void dw_broadcast(const nn_dwconv3x3_params_t *p, const nn_dwconv3x3_weights_t *w,
-                         const int8_t *restrict padded, int32_t pw, int8_t *restrict output) {
+static void dw_broadcast_row(const nn_dwconv3x3_params_t *p, const nn_dwconv3x3_weights_t *w,
+                             const int8_t *const rows[3], int8_t *restrict out_row) {
     const int32_t channels = p->channels;
-    const int32_t sh = p->stride_h, sw = p->stride_w;
-    const int32_t out_w = p->out_w, out_h = p->out_h;
+    const int32_t sw = p->stride_w;
     const int32x4_t out_offset = vdupq_n_s32(p->output_zero_point);
     const int32x4_t act_min = vdupq_n_s32(p->act_min);
     const int32x4_t act_max = vdupq_n_s32(p->act_max);
     for (int32_t c0 = 0; c0 < channels; c0 += 16) {
         const int32_t groups = (channels - c0) >= 16 ? 4 : (channels - c0) / 4;
         const int16_t *restrict filter = w->filter + c0;
-        for (int32_t oy = 0; oy < out_h; ++oy) {
-            const int8_t *in_base = padded + (size_t)oy * sh * pw;
-            int8_t *out = output + (size_t)oy * out_w * channels + c0;
-            for (int32_t ox = 0; ox < out_w; ++ox, out += channels) {
-                const int8_t *in = in_base + (size_t)ox * sw;
-                int32x4_t acc[4];
-                for (int32_t g = 0; g < groups; ++g) {
-                    acc[g] = vldrwq_s32(w->bias + c0 + 4 * g);
-                }
-                const int16_t *f = filter;
-                for (int32_t ky = 0; ky < 3; ++ky, in += pw) {
-                    for (int32_t kx = 0; kx < 3; ++kx, f += channels) {
-                        const int32_t x = in[kx];
-                        for (int32_t g = 0; g < groups; ++g) {
-                            acc[g] = vmlaq_n_s32(acc[g], vldrhq_s32(f + 4 * g), x);
-                        }
+        int8_t *out = out_row + c0;
+        for (int32_t ox = 0; ox < p->out_w; ++ox, out += channels) {
+            int32x4_t acc[4];
+            for (int32_t g = 0; g < groups; ++g) {
+                acc[g] = vldrwq_s32(w->bias + c0 + 4 * g);
+            }
+            const int16_t *f = filter;
+            for (int32_t ky = 0; ky < 3; ++ky) {
+                const int8_t *in = rows[ky] + (size_t)ox * sw;
+                for (int32_t kx = 0; kx < 3; ++kx, f += channels) {
+                    const int32_t x = in[kx];
+                    for (int32_t g = 0; g < groups; ++g) {
+                        acc[g] = vmlaq_n_s32(acc[g], vldrhq_s32(f + 4 * g), x);
                     }
                 }
-                for (int32_t g = 0; g < groups; ++g) {
-                    vstrbq_s32(out + 4 * g,
-                               finish4(acc[g], vldrwq_s32(w->mult + c0 + 4 * g),
-                                       vldrwq_s32(w->shift + c0 + 4 * g), out_offset, act_min,
-                                       act_max));
-                }
+            }
+            for (int32_t g = 0; g < groups; ++g) {
+                vstrbq_s32(out + 4 * g, finish4(acc[g], vldrwq_s32(w->mult + c0 + 4 * g),
+                                               vldrwq_s32(w->shift + c0 + 4 * g), out_offset, act_min, act_max));
             }
         }
     }
@@ -279,21 +252,33 @@ int nn_dwconv3x3_s8(const nn_dwconv3x3_params_t *p, const nn_dwconv3x3_weights_t
         return -1;
     }
     const int32_t pw = padded_w(p);
-    const int32_t ph = padded_h(p);
-    pad_input(p, input, scratch, pw, ph);
-    if (p->in_c == 1) {
-        dw_broadcast(p, w, scratch, pw, output);
-        return 0;
-    }
-    int32_t c0 = 0;
-    for (; c0 + 8 <= p->channels; c0 += 8) {
-        dw8(p, w, scratch, pw, c0, c0, output);
-    }
-    if (c0 < p->channels) {
-        if (has_tail8(p)) {
-            dw8(p, w, scratch, pw, p->channels - 8, p->channels, output);
-        } else {
-            dw4(p, w, scratch, pw, c0, output);
+    const size_t row_bytes = (size_t)pw * (size_t)p->in_c;
+    const size_t out_row_bytes = (size_t)p->out_w * (size_t)p->channels;
+    /* Ring of three padded rows: padded row pr lives in slot pr % 3. */
+    int32_t next_row = 0;
+    for (int32_t oy = 0; oy < p->out_h; ++oy) {
+        const int32_t top = oy * p->stride_h;
+        for (; next_row <= top + 2; ++next_row) {
+            pad_row(p, input, next_row, pw, scratch + (size_t)(next_row % 3) * row_bytes);
+        }
+        const int8_t *const rows[3] = {scratch + (size_t)(top % 3) * row_bytes,
+                                       scratch + (size_t)((top + 1) % 3) * row_bytes,
+                                       scratch + (size_t)((top + 2) % 3) * row_bytes};
+        int8_t *out = output + (size_t)oy * out_row_bytes;
+        if (p->in_c == 1) {
+            dw_broadcast_row(p, w, rows, out);
+            continue;
+        }
+        int32_t c0 = 0;
+        for (; c0 + 8 <= p->channels; c0 += 8) {
+            dw8_row(p, w, rows, c0, c0, out);
+        }
+        if (c0 < p->channels) {
+            if (has_tail8(p)) {
+                dw8_row(p, w, rows, p->channels - 8, p->channels, out);
+            } else {
+                dw4_row(p, w, rows, c0, out);
+            }
         }
     }
     return 0;

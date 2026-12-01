@@ -32,7 +32,7 @@ typedef enum {
 } nsx_fb_status_t;
 
 typedef struct {
-    float score_threshold;   /* (0, 1): probability at which the weight reaches 1; default 0.35 */
+    float score_threshold;   /* (0, 1): probability at which the weight reaches 1; default 0.35, or 0.20 in the DCT build */
     uint8_t dilate_px;       /* binary segmenters only: mask growth in frame pixels, 0..64; default 8 */
     uint8_t strength;        /* sigma = longer side of region * strength / 256, > 0; default 40 */
     bool drop_on_failure;    /* true: drop on failure; false: blur the whole frame (default) */
@@ -41,9 +41,12 @@ typedef struct {
 /* NSX_FB_FLAG_* in nsx_fb_frame_t.flags */
 #define NSX_FB_FLAG_SANITIZED 0x01u
 #define NSX_FB_FLAG_FALLBACK 0x02u /* whole frame blurred: segmentation was unavailable */
+#define NSX_FB_FLAG_JPEG 0x04u     /* the frame is a JPEG (jpeg/jpeg_bytes), not RGB565 pixels */
 
 typedef struct {
-    const uint16_t *pixels; /* RGB565 little-endian; valid until nsx_face_blur_release() */
+    const uint16_t *pixels; /* RGB565 little-endian; valid until nsx_face_blur_release(); NULL for a JPEG frame */
+    const uint8_t *jpeg;    /* NSX_FB_FLAG_JPEG builds: the blurred baseline JPEG; valid until release */
+    uint32_t jpeg_bytes;
     uint16_t width;
     uint16_t height;
     uint8_t regions;        /* blurred mask regions */
@@ -51,8 +54,14 @@ typedef struct {
     uint32_t decode_us;
     uint32_t inference_us;
     uint32_t blur_us;
-    uint32_t total_us;      /* decode through blur */
-    int32_t slot_;          /* private */
+    uint32_t total_us;           /* decode through blur */
+    uint32_t capture_wait_us;    /* nsx_face_blur_next only: waiting for the camera's frame */
+    uint32_t camera_transfer_us; /* nsx_face_blur_next only: SPI time of the frame's camera batch (DMA) */
+    uint32_t preprocess_us;      /* frame -> model input (near 0 when fused into the first layer) */
+    uint32_t postprocess_us;     /* blur weights / mask, regions */
+    uint32_t encode_us;          /* JPEG builds: entropy re-encode (decode_us is the entropy decode) */
+    uint32_t camera_age_us;      /* nsx_face_blur_next only: frame capture to delivery by the camera driver */
+    int32_t slot_;               /* private */
 } nsx_fb_frame_t;
 
 typedef struct {

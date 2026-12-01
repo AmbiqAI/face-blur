@@ -1,7 +1,7 @@
 # nsx-face-blur
 
-Standalone on-device face blurring for Ambiq boards, as one NSX module plus a small app and viewer. It has no model
-selector or web page: the app boots straight into capture, segmentation and blur, and only sanitized frames leave it.
+Standalone on-device face blurring for Ambiq boards, as one NSX module, a small app and a WebUSB viewer page. The app
+boots straight into capture, segmentation and blur (there is no model selector), and only sanitized frames leave it.
 
 Model: `face_blur_soft256_v2_int8.tflite` (334 KB, 37.9 M MACs, 256 px INT8). It outputs a 128x128 blur weight
 map: 1 on the face, fading out over a margin proportional to the face size. The firmware mixes blurred and original
@@ -20,8 +20,30 @@ WIDER val, 320x240 frames, faces >= 24 px, default threshold 0.35, scored agains
 | Blurred share of the frame | 9.2 % | 8.9 % |
 
 Against the older landmark-hull / ellipse outlines, which include more forehead, v2 scores 0.686 whole-face (v1 0.683).
-A lower `score_threshold` blurs more. A face the model misses still stays sharp. Apollo330P at 250 MHz: 78.9 ms
-inference, 10.6 fps end to end. Training: `face_softseg.py` in the faceBlur training tree.
+A lower `score_threshold` blurs more. A face the model misses still stays sharp. Apollo330P at 250 MHz
+(`-DNSX_FB_DCT=OFF`): 76.8 ms inference, 97 ms per frame, 10 fps streaming at 160x120. Training: `face_softseg.py` in the
+faceBlur training tree.
+
+### JPEG-domain build (default on this branch, `-DNSX_FB_DCT=ON`)
+
+The camera JPEG is never decoded to pixels. `module/src/jpeg_dct.c` entropy-decodes it to DCT coefficients,
+`face_blur_dct_int8.tflite` (245 KB, 36.2 M MACs) reads the 40x30 blocks (64 luma coefficients plus chroma DC each, padded
+to 40x32) and outputs one blur weight per 8x8 block. Blurred blocks lose their AC coefficients and their DC is averaged
+over neighbours (wider for larger faces); only those MCUs are re-encoded, the rest is copied from the camera's scan. Frames
+leave as 320x240 JPEG (about 8 KB). Failures smear the whole frame or drop it, never send it raw. `-DNSX_FB_DCT=OFF`
+builds the pixel pipeline above. Training: `face_dctseg.py` in the faceBlur training tree (warm start from v2).
+
+| WIDER val, INT8, face-parsing masks | v2 at 0.35 | DCT at 0.20 (default) |
+|---|---|---|
+| Blurred share of the frame | 8.9 % | 9.1 % |
+| Whole face blurred | 0.785 | 0.723 |
+| At least half blurred | 0.939 | 0.931 |
+| Whole face, faces >= 38 px | 0.836 | 0.836 |
+| Tiny faces (10-24 px) | 0.870 | 0.793 |
+| COCO val whole face | 0.881 | 0.873 |
+
+Apollo330P at 250 MHz: entropy decode and model input 4.7 ms, inference 74.5 ms, blur and re-encode 3 ms; 82 ms per
+frame, 12 fps streaming at 320x240.
 
 | Path | What |
 |---|---|
@@ -29,13 +51,14 @@ inference, 10.6 fps end to end. Training: `face_softseg.py` in the faceBlur trai
 | `app/` | Boots the pipeline and streams frames over USB |
 | `web/`, `tools/serve.py` | WebUSB viewer page |
 | `tools/view.py` | Headless USB check |
+| `tools/dw_check.py` | On-device check of the fast depthwise kernel against the stock one (`-DNSX_FB_DW_CHECK=ON` builds) |
 | `tests/run.sh` | Host tests |
 
 ## Boards
 
 | Board | Core | USB output | Camera IOM | Status |
 |---|---|---|---|---|
-| `apollo330mP_evb` | M55 Helium | Full speed, 160x120 | 0 | Tested on hardware |
+| `apollo330mP_evb` | M55 Helium | Full speed, 160x120 (JPEG build: 320x240) | 0 | Tested on hardware |
 | `apollo510_evb`, `apollo510b_evb` | M55 Helium | High speed, 320x240 | 5 | Builds |
 | `apollo510dL_evb` | M55 Helium | Full speed, 160x120 | 0 | Builds |
 
@@ -86,7 +109,7 @@ nsx_face_blur_camera_start();
 
 nsx_fb_frame_t frame;
 if (nsx_face_blur_next(&frame) == NSX_FB_OK) {
-    /* frame.pixels: 320x240 RGB565, already blurred */
+    /* frame.pixels: 320x240 RGB565, already blurred; JPEG builds: frame.jpeg / frame.jpeg_bytes */
     nsx_face_blur_release(&frame);
 }
 ```
