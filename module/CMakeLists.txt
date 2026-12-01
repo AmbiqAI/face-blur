@@ -30,8 +30,8 @@ if(NOT DEFINED NSX_FB_CAMERA_TCB_SRAM)
     set(NSX_FB_CAMERA_TCB_SRAM 0)
 endif()
 set(NSX_FB_CAMERA_IOM "${NSX_FB_CAMERA_IOM_DEFAULT}" CACHE STRING "IOM module the Arducam is wired to")
-# The pipeline is slower than the camera: capture one frame per trigger and always use the newest frame,
-# so the stream lags by about one frame period instead of a backlog of batched frames.
+# The pipeline is slower than the camera: capture one frame per trigger without pause and always use the newest
+# frame, so a frame is about one capture cycle old (~36 ms) when the pipeline takes it, not a backlog of batched frames.
 option(NSX_FB_CAMERA_NEWEST_FRAME "Deliver the newest camera frame (one frame per trigger)" ON)
 if(NSX_FB_CAMERA_NEWEST_FRAME)
     set(NSX_FB_CAMERA_BATCH_FRAMES 1)

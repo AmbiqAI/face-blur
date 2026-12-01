@@ -136,8 +136,10 @@ static const camera_clock_t g_clock_ladder[] = {
  * Newest-frame delivery: hand out the most recent captured frame and drop older
  * ones instead of pacing every frame of a batch. A consumer slower than the
  * camera otherwise works through a backlog and every frame it sees is several
- * frame periods old. Pair with CAMERA_BATCH_FRAMES 1 so each trigger captures
- * one frame while the consumer works on the previous one.
+ * frame periods old. Pair with CAMERA_BATCH_FRAMES 1: the camera captures one
+ * frame per trigger without pause, each landing in a free buffer or over the
+ * older undelivered one, so a delivered frame is at most about one capture
+ * cycle old.
  */
 #ifndef CAMERA_NEWEST_FRAME
 #define CAMERA_NEWEST_FRAME 0
@@ -796,10 +798,57 @@ static void camera_dma_wait(void) {
     (void)camera_batch_read_finish(&wire_us);
 }
 
+#if CAMERA_NEWEST_FRAME
+/* True when batch a was triggered before batch b (cycle counts wrap). */
+static bool camera_batch_older(const camera_batch_t *a, const camera_batch_t *b) {
+    return (int32_t)(a->arm_cycles - b->arm_cycles) < 0;
+}
+
 /*
- * If the in-flight trigger has completed and the spare buffer is free, start
- * reading the batch over DMA and re-arm the camera when it lands. Errors
- * are latched for camera_port_capture_jpeg() to report.
+ * Where the next capture lands: a free buffer, else the one holding the older
+ * frame, which is then stale. The camera keeps capturing, so the frame handed
+ * out is at most about one capture cycle old instead of waiting in the FIFO.
+ */
+static camera_batch_t *camera_batch_read_target(void) {
+    camera_batch_t *spare = &g_batches[g_deliver ^ 1u];
+    camera_batch_t *current = &g_batches[g_deliver];
+    if (spare->frames_left == 0u) {
+        return spare;
+    }
+    if (current->frames_left == 0u) {
+        return current;
+    }
+    camera_batch_t *older = camera_batch_older(current, spare) ? current : spare;
+    g_stale_frames += older->frames_left;
+    older->frames_left = 0u;
+    return older;
+}
+
+/* Deliver from the newest ready batch; an older ready one is stale. */
+static void camera_batch_select_newest(void) {
+    camera_batch_t *current = &g_batches[g_deliver];
+    camera_batch_t *spare = &g_batches[g_deliver ^ 1u];
+    if (spare->frames_left == 0u) {
+        return;
+    }
+    if (current->frames_left != 0u) {
+        camera_batch_t *older = camera_batch_older(current, spare) ? current : spare;
+        g_stale_frames += older->frames_left;
+        older->frames_left = 0u;
+        if (older == spare) {
+            return;
+        }
+    }
+    g_deliver ^= 1u;
+    g_batch_delivered = 0u;
+}
+#endif
+
+/*
+ * If the in-flight trigger has completed and a buffer is free (newest-frame
+ * mode: or holds an older frame), start reading the batch over DMA and re-arm
+ * the camera when it lands. Errors are latched for camera_port_capture_jpeg()
+ * to report.
  */
 static void camera_batch_service(bool force) {
     if (g_dma_active) {
@@ -846,7 +895,6 @@ static void camera_batch_service(bool force) {
         return;
     }
     g_batch_poll_cycles = now;
-    camera_batch_t *spare = &g_batches[g_deliver ^ 1u];
     g_camera_busy = true;
     /* Completion is noted even while the spare buffer is full: it dates the frames for the age report. */
     if (g_batch_done_cycles == 0u) {
@@ -860,17 +908,22 @@ static void camera_batch_service(bool force) {
         }
         g_batch_done_cycles = camera_now_cycles() | 1u;
     }
-    if (spare->frames_left != 0u) {
+#if CAMERA_NEWEST_FRAME
+    camera_batch_t *target = camera_batch_read_target();
+#else
+    camera_batch_t *target = &g_batches[g_deliver ^ 1u];
+    if (target->frames_left != 0u) {
         g_camera_busy = false;
         return;
     }
+#endif
     g_batch_armed = false;
     const uint32_t length = cameraReadFifoLength(&g_camera);
     if (length < 128u || length > CAMERA_BATCH_BYTES) {
         /* Oversized (or empty) batch: shrink the next trigger. */
         g_batch_span_estimate = CAMERA_BATCH_BYTES;
         g_batch_error = 3u;
-    } else if (!camera_batch_read_start(spare, length)) {
+    } else if (!camera_batch_read_start(target, length)) {
         camera_iom_degrade();
         g_batch_error = 4u;
     }
@@ -1162,11 +1215,9 @@ uint32_t camera_port_capture_jpeg(
     camera_batch_t *batch = &g_batches[g_deliver];
 #if CAMERA_NEWEST_FRAME
     camera_batch_service(false);
-    if (batch->frames_left != 0u && g_batches[g_deliver ^ 1u].frames_left != 0u) {
-        /* A newer batch is waiting: the rest of this one is stale. */
-        g_stale_frames += batch->frames_left;
-        batch->frames_left = 0u;
-    }
+    camera_batch_select_newest();
+    batch = &g_batches[g_deliver];
+    wire_us = batch->wire_us;
 #else
     if (batch->frames_left != 0u && batch->interval_us != 0u) {
         /* Pace delivery across the batch period instead of bursting. */
@@ -1209,6 +1260,10 @@ uint32_t camera_port_capture_jpeg(
         }
         camera_batch_idle(idle_cb);
     }
+#if CAMERA_NEWEST_FRAME
+    /* The frame may have landed in this buffer rather than the spare one. */
+    wire_us = batch->wire_us;
+#endif
     const uint32_t waited_us = camera_elapsed_us(wait_start);
 
     uint32_t start = 0u;
