@@ -149,9 +149,7 @@ extern "C" nsx_fb_status_t nsx_face_blur_default_config(nsx_fb_config_t *config)
     }
     const nsxv_face_blur_config_t d = face_mode_default_config();
 #if NSX_FB_DCT
-    /* face_blur_dct: weight 1 at p >= 0.50 (ramp from 0.20). WIDER val, INT8, face-parsing masks: whole face
-     * 0.37, half 0.88, 5 % of the frame blurred, 1 % off faces (0.20 would match v2's 9 % area). */
-    config->score_threshold = 0.50f;
+    config->score_threshold = kDctDefaultThreshold;
 #else
     config->score_threshold = d.score_threshold;
 #endif

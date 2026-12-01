@@ -49,7 +49,7 @@ uint32_t g_next_seq = 1u;
 
 bool g_model_ok = false;
 bool g_configured = false;
-float g_threshold = 0.35f;
+float g_threshold = kDctDefaultThreshold;
 uint8_t g_strength = 40u;
 bool g_drop_on_failure = false;
 float g_out_scale = 0.0f;

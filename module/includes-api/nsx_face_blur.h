@@ -32,7 +32,7 @@ typedef enum {
 } nsx_fb_status_t;
 
 typedef struct {
-    float score_threshold;   /* (0, 1): probability at which the weight reaches 1; default 0.35 */
+    float score_threshold;   /* (0, 1): probability at which the weight reaches 1; default 0.35, or 0.20 in the DCT build */
     uint8_t dilate_px;       /* binary segmenters only: mask growth in frame pixels, 0..64; default 8 */
     uint8_t strength;        /* sigma = longer side of region * strength / 256, > 0; default 40 */
     bool drop_on_failure;    /* true: drop on failure; false: blur the whole frame (default) */

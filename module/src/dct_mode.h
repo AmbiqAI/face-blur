@@ -36,6 +36,10 @@ typedef bool (*DctInvokeFn)(uint32_t *inference_us);
 /* Whole-frame smear after a failure: every block DC-only, averaged over (2r+1)^2 blocks. */
 #define DCT_MODE_FALLBACK_RADIUS 6u
 
+/* Default score_threshold. WIDER val, INT8, face-parsing masks: whole face 0.723, at least half 0.931, 9.1 % of the
+ * frame blurred (matching the pixel model at 0.35). */
+constexpr float kDctDefaultThreshold = 0.20f;
+
 /* score_threshold in (0, 1): probability at which a block's weight reaches 1 (the face core). */
 bool dct_mode_configure(float score_threshold, uint8_t strength, bool drop_on_failure, char *why, size_t why_len);
 /* The model takes int8 [1,32,40,66] coefficients and returns one int8 [1,32,40,1] logit map. */

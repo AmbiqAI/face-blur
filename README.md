@@ -41,8 +41,8 @@ builds the pixel pipeline above. Training: `face_dctseg.py` in the faceBlur trai
 | Tiny faces (10-24 px) | 0.870 | 0.793 |
 | COCO val whole face | 0.881 | 0.873 |
 
-Apollo330P at 250 MHz: entropy decode 4.0 ms, input 0.9 ms, inference 78 ms, blur 0.5-1 ms, re-encode 2-3 ms;
-86 ms per frame, 11.5 fps streaming at 320x240 (v2 pixel path: 94 ms, 10.6 fps at 160x120 over USB).
+Apollo330P at 250 MHz: entropy decode and model input 4.7 ms, inference 74.5 ms, blur and re-encode 3 ms; 82 ms per
+frame, 12 fps streaming at 320x240 (v2 pixel path: 99 ms, 10 fps at 160x120 over USB).
 
 | Path | What |
 |---|---|

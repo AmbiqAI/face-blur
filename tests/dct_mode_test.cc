@@ -157,6 +157,7 @@ static void test_model_contract(ModelRunner &runner) {
     CHECK(!dct_mode_configure(1.0f, 40u, false, why, sizeof(why)));
     CHECK(!dct_mode_configure(0.35f, 0u, false, why, sizeof(why)));
     CHECK(dct_mode_configure(0.35f, 40u, false, why, sizeof(why)));
+    CHECK(dct_mode_configure(kDctDefaultThreshold, 40u, false, why, sizeof(why)));
 }
 
 static void test_pass_through_and_input(ModelRunner &runner, const std::vector<uint8_t> &jpeg) {
