@@ -86,10 +86,10 @@ static const nsx_usb_device_desc_t g_usb_descriptor = {
     .pid = 0x4013,
     .manufacturer = "AmbiqAI",
     .product = "NSX Face Blur",
-    .serial = "NSXFB0001",
+    .serial = NSX_FB_USB_SERIAL, /* "FB-<firmware version>", read by the web page */
     .cdc_interface = "NSX Face Blur Log",
     .vendor_interface = "NSX Face Blur Stream",
-    .webusb_url = "localhost:8010/",
+    .webusb_url = NSX_FB_WEBUSB_HOST_PATH, /* scheme set by NSX_FB_WEBUSB_URL in CMakeLists.txt */
 };
 
 static nsx_usb_config_t g_usb = {

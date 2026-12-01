@@ -6,7 +6,8 @@ import {
   USB_VENDOR_ID,
   rgb565ToRgba,
   statusMessage,
-} from "./face_blur_device.js";
+} from "./face_blur_device.js?v=dev";
+import { boardVersion, parseBuildInfo, verifyImage } from "./firmware.js?v=dev";
 
 const button = document.querySelector("#connect");
 const canvas = document.querySelector("#frame");
@@ -129,6 +130,7 @@ function renderLatency() {
 }
 
 let session = null;
+let versionNotice = null;
 let image = null;
 let shown = 0;
 let windowStart = performance.now();
@@ -196,7 +198,7 @@ function draw(packet) {
   if (packet.flags & FLAG_FALLBACK) {
     setNotice("Face detection is unavailable, so the whole frame is blurred.", "warn");
   } else {
-    setNotice(null);
+    setNotice(versionNotice, versionNotice ? "warn" : "");
   }
   shown += 1;
   latencyJpeg = (packet.flags & FLAG_JPEG) !== 0;
@@ -216,8 +218,107 @@ function draw(packet) {
 async function disconnect() {
   const current = session;
   session = null;
+  versionNotice = null;
   if (current) await current.close();
   setConnected(false);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Step 1: flash the offered firmware through the EVB's J-Link (helia-flash over WebUSB).
+
+const flashButton = document.querySelector("#flash");
+const flashStatus = document.querySelector("#flash-status");
+const flashProgress = document.querySelector("#flash-progress");
+const firmwareFields = {
+  version: document.querySelector("#fw-version"),
+  size: document.querySelector("#fw-size"),
+  sha: document.querySelector("#fw-sha"),
+};
+let firmware = null;
+let flashing = false;
+
+function setFlashStatus(text, tone = "") {
+  flashStatus.textContent = text ?? "";
+  flashStatus.dataset.tone = tone;
+}
+
+// A dismissed device chooser: WebUSB's NotFoundError, which helia-flash wraps in its own error.
+function chooserDismissed(error) {
+  return error?.name === "NotFoundError" || /No device selected/i.test(error?.message ?? "");
+}
+
+async function loadFirmwareInfo() {
+  try {
+    const response = await fetch("./firmware/build-info.json", { cache: "no-store" });
+    if (!response.ok) throw new Error(`no firmware on this server (HTTP ${response.status})`);
+    firmware = parseBuildInfo(await response.json());
+    firmwareFields.version.textContent = firmware.version;
+    firmwareFields.size.textContent = `${(firmware.bytes / 1024).toFixed(0)} KB`;
+    firmwareFields.sha.textContent = firmware.sha256;
+    flashButton.disabled = !("usb" in navigator);
+  } catch (error) {
+    firmware = null;
+    flashButton.disabled = true;
+    setFlashStatus(`Firmware unavailable: ${error.message}.`, "error");
+  }
+}
+
+async function flashFirmware() {
+  if (flashing || !firmware) return;
+  flashing = true;
+  flashButton.disabled = true;
+  flashProgress.hidden = false;
+  flashProgress.value = 0;
+  try {
+    setFlashStatus("Downloading the firmware…");
+    const response = await fetch(`./firmware/${firmware.image}`, { cache: "no-store" });
+    if (!response.ok) throw new Error(`firmware download failed (HTTP ${response.status})`);
+    const data = await response.arrayBuffer();
+    await verifyImage(firmware, data, (alg, bytes) => crypto.subtle.digest(alg, bytes));
+    setFlashStatus("Loading the flasher…");
+    const { HeliaFlashSession, prepareFlash } = await import("./vendor/helia-flash/index.js?v=dev");
+    const prepared = await prepareFlash({
+      device: firmware.device,
+      images: [{ name: firmware.image, format: "bin", data, address: firmware.address }],
+      runAfter: true,
+    });
+    // The board restarts after flashing, which ends any video session.
+    if (session) await disconnect();
+    const flasher = new HeliaFlashSession({
+      onEvent(event) {
+        if (event.type !== "progress") return;
+        if (Number.isFinite(event.percent)) flashProgress.value = Math.max(0, Math.min(100, event.percent));
+        setFlashStatus(`${event.stage} ${Math.round(event.percent ?? 0)}%`);
+      },
+    });
+    try {
+      const result = await flasher.connectAndFlash(prepared);
+      flashProgress.value = 100;
+      setFlashStatus(`Flashed and verified ${result.bytesProgrammed} bytes. The board restarts; continue with step 2.`,
+        "ok");
+    } finally {
+      await flasher.disconnect?.().catch(() => undefined);
+    }
+  } catch (error) {
+    if (chooserDismissed(error)) setFlashStatus("No J-Link was chosen.");
+    else setFlashStatus(`Flashing failed: ${error.message}`, "error");
+  } finally {
+    flashing = false;
+    flashButton.disabled = !firmware;
+  }
+}
+
+// Warns, for the whole session, when the board runs other firmware than this page offers.
+function checkBoardVersion(device) {
+  versionNotice = null;
+  if (!firmware) return;
+  const running = boardVersion(device.serialNumber);
+  if (running === null) {
+    versionNotice = "This board runs other firmware. Flash it in step 1 to use this page's version.";
+  } else if (running !== firmware.version) {
+    versionNotice = `The board runs firmware ${running}; this page offers ${firmware.version}. Flash it in step 1.`;
+  }
+  if (versionNotice) setNotice(versionNotice, "warn");
 }
 
 async function connect() {
@@ -238,20 +339,25 @@ async function connect() {
     });
     await next.open();
     session = next;
+    checkBoardVersion(device);
     windowStart = performance.now();
     shown = 0;
     setConnected(true);
   } catch (error) {
     setConnected(false);
-    if (error.name !== "NotFoundError") setNotice(error.message, "error");
+    if (!chooserDismissed(error)) setNotice(error.message, "error");
   }
 }
 
 if (!("usb" in navigator)) {
   button.disabled = true;
-  setNotice("This browser does not support WebUSB. Open this page in Chrome or Edge.", "error");
+  flashButton.disabled = true;
+  setNotice("This browser does not support WebUSB. Open this page in Chrome or Edge on a desktop computer.", "error");
+  setFlashStatus("This browser does not support WebUSB. Open this page in Chrome or Edge on a desktop computer.",
+    "error");
 } else {
   button.addEventListener("click", () => (session ? disconnect() : connect()));
+  flashButton.addEventListener("click", () => void flashFirmware());
   navigator.usb.addEventListener("disconnect", (event) => {
     if (session?.device === event.device) {
       disconnect();
@@ -262,3 +368,4 @@ if (!("usb" in navigator)) {
     session?.close();
   });
 }
+loadFirmwareInfo();

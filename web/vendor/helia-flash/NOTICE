@@ -1,0 +1,17 @@
+heliaFLASH
+Copyright 2026 AmbiqAI and contributors.
+
+This product includes software and algorithms derived from or inspired by:
+
+- pyOCD (https://github.com/pyocd/pyOCD)
+  Copyright (c) 2010-2023 Arm Limited and contributors.
+  Licensed under the Apache License, Version 2.0.
+
+- libjaylink (https://gitlab.zapb.de/libjaylink/libjaylink)
+  Used as a reverse-engineered wire-protocol reference for J-Link USB opcodes.
+
+The generated Ambiq device catalog contains flash algorithm data extracted
+from AmbiqMicro.Apollo_DFP version 1.6.0, source archive SHA-256
+4af5ead00786b6416dff699ee62433abd7b09d12768db8735f3962abeae503f2.
+See THIRD_PARTY_NOTICES.md for provenance and the release gate that applies to
+redistribution of those binary assets.
