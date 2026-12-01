@@ -31,6 +31,19 @@ Milliseconds per frame, averaged over 20 s.
 The camera's SPI transfer (9.5 ms per frame at 250 MHz) runs by DMA while the CPU works, so it is not a stage. The
 camera is never waited for: the pipeline is slower than the camera.
 
+Latency from capture to the computer, JPEG-domain build at 250 MHz, averaged over 20 s (the web page shows it as
+"Capture to host"):
+
+| Part | ms |
+|---|---|
+| Camera frame age: capture complete to the pipeline taking the frame | 36.3 (17 to 59) |
+| Pipeline: decode to re-encode | 81.3 |
+| USB send | 5.8 |
+| **Capture to host** | **123.5** |
+
+The camera captures without pause and the pipeline always takes the newest frame; older undelivered frames are
+dropped.
+
 Inference includes the per-layer callback that services the camera and the USB transfer between layers (0.9 ms per
 frame at 250 MHz).
 
