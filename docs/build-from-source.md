@@ -112,7 +112,7 @@ That image is `app/build/pixel/nsx_face_blur_app.bin`.
 | `NSX_FB_DCT` | `ON` | `ON`: JPEG-domain build (`face_blur_dct_int8.tflite`). `OFF`: pixel build (`face_blur_soft256_v2_int8.tflite`). The pixel build sends 160x120 RGB565 frames on the boards with full-speed USB (Apollo330P, Apollo510L) and 320x240 on the others. |
 | `NSX_FB_HP1` | `OFF` | Apollo330P and Apollo510L only. `OFF`: the CPU runs at 250 MHz (the HP2 power mode). `ON`: 192 MHz (HP1). The Apollo510 and 510B always run at 250 MHz. |
 | `NSX_FB_SELFTEST` | `OFF` | At start-up, run the model on a fixed input and compare its output CRC32 with the one LiteRT's reference kernels produce. On a mismatch, initialization fails and no frames are produced. |
-| `NSX_FB_WEBUSB_URL` | `https://ambiqai.github.io/face-blur/` | The page the board advertises to Chrome when it is plugged in. `http://` or `https://`, at most 127 bytes. For a local server (`python3 tools/serve.py`) use `http://localhost:8010/`. |
+| `NSX_FB_WEBUSB_URL` | `https://ambiqai.github.io/face-blur/` | The page the board advertises to Chrome when it is plugged in. `http://` or `https://`, at most 127 bytes. For a local server (`npm run dev -- --port 8010` in `web/`, or `python3 tools/serve.py` for the built page) use `http://localhost:8010/`. |
 | `NSX_FB_VERSION` | `git describe --always --dirty --abbrev=12`, or `unknown` outside a git checkout | The firmware version. The board reports it as its USB serial number `FB-<version>`, and the web page compares it with the image it offers. Letters, digits, `.`, `_` and `-`, at most 28 characters. |
 | `NSX_FB_CAMERA_IOM` | 0 (Apollo330P, Apollo510L), 5 (Apollo510, Apollo510B) | The IOM (SPI controller) the camera is wired to. |
 | `NSX_FB_CAMERA_JIT_TRIGGER` | `ON` | `ON`: time each camera capture so its frame is ready just before the pipeline needs it (lower frame age; 0.5 to 0.8 s longer start-up). `OFF`: capture continuously and use the newest frame. See [performance.md](performance.md#frame-rate-and-latency). |
@@ -155,7 +155,7 @@ JLinkExe -device AP330MPA-CBR -if SWD -speed 4000 -autoconnect 1 -CommandFile fl
 The output must contain `Verify successful`. With more than one J-Link connected, add `-USB <J-Link serial number>`.
 For an image in another build directory, change the two paths in `flash.jlink`.
 
-The board restarts and runs the new firmware. Open the web page and use Step 2 (Connect) to view it. After Connect,
+The board restarts and runs the new firmware. Open the web page and click Connect to view it. After Connect,
 the page warns that the board runs a different version from the image it offers; flash from the page only if you want
 to replace your build.
 
@@ -171,7 +171,7 @@ Not tested. `nsx flash --board <board ID> --build-dir build/<board ID>` flashes 
 ### Tests
 
 The tests build and run the pipeline code, the compiled models (against the LiteRT reference) and the web page's
-parser on your computer. They need a C and C++ compiler (`cc`, `c++`), Node.js 22 and `app/modules/` from
+parser on your computer. They need a C and C++ compiler (`cc`, `c++`), Node.js 22.12 or newer and `app/modules/` from
 `nsx sync`. From the repository root:
 
 ```bash

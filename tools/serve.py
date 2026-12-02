@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Serves web/ on localhost without caching (the firmware's WebUSB landing page is http://localhost:8010/)."""
+"""Serves the built page (web/dist, from `npm run build` in web/) on localhost without caching.
+
+The firmware's WebUSB landing page is http://localhost:8010/ when built with NSX_FB_WEBUSB_URL set to it. For page work,
+`npm run dev -- --port 8010` in web/ serves the sources with hot reload instead.
+"""
 import argparse
 import functools
 import http.server
@@ -19,7 +23,9 @@ def main():
     args = ap.parse_args()
     if not 1 <= args.port <= 65535:
         sys.exit("port must be in 1..65535")
-    root = Path(__file__).resolve().parent.parent / "web"
+    root = Path(__file__).resolve().parent.parent / "web" / "dist"
+    if not root.is_dir():
+        sys.exit(f"{root} does not exist: run `npm ci && npm run build` in web/ first")
     handler = functools.partial(NoStoreHandler, directory=str(root))
     try:
         server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler)

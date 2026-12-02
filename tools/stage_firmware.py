@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy a firmware image into web/firmware/ with the build-info.json the web page flashes from.
+"""Copy a firmware image into web/public/firmware/ with the build-info.json the web page flashes from.
 
   python3 tools/stage_firmware.py app/build/apollo330mP_evb/nsx_face_blur_app.bin --version <firmware version>
 
@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "web" / "firmware"
+OUT = ROOT / "web" / "public" / "firmware"
 BOARD = "apollo330mP_evb"
 DEVICE = "AP330MPA-CBR"
 ADDRESS = 0x00410000
@@ -27,7 +27,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("bin", type=Path)
     ap.add_argument("--version", required=True)
-    ap.add_argument("--out", type=Path, default=OUT, help="output directory (default: web/firmware)")
+    ap.add_argument("--out", type=Path, default=OUT, help="output directory (default: web/public/firmware)")
     args = ap.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,28}", args.version):
         sys.exit("--version: 1 to 28 letters, digits, '.', '_' or '-'")

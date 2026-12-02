@@ -37,8 +37,8 @@ Connect both USB ports of the EVB to the computer:
 
 | Port | Used for | Appears on the computer as |
 |---|---|---|
-| J-Link USB | Flashing (web page Step 1, or J-Link Commander) | A SEGGER J-Link |
-| Apollo USB | The blurred video (web page Step 2) | "NSX Face Blur", USB vendor:product ID `CAFE:4013` |
+| J-Link USB | Flashing (web page: Set up board, or J-Link Commander) | A SEGGER J-Link |
+| Apollo USB | The blurred video (web page: Connect) | "NSX Face Blur", USB vendor:product ID `CAFE:4013` |
 
 Only one program can hold each port at a time. Close J-Link Commander, J-Link debuggers and other tabs of the web
 page before you flash or connect.
@@ -68,11 +68,12 @@ it.
 
 ## Flash and view
 
-1. Open https://ambiqai.github.io/face-blur/.
-2. **Step 1:** click **Flash firmware** and choose the J-Link. The page checks the image's SHA-256, writes it at
-   address `0x00410000` and restarts the board. You can skip this step when the board already runs the page's
-   firmware: after Step 2, the page warns when the board runs a different version.
-3. **Step 2:** click **Connect** and choose **NSX Face Blur**. The video starts.
+1. Open https://ambiqai.github.io/face-blur/. The first visit opens **Set up your board**; later, click **Set up
+   board** in the top bar.
+2. In the dialog's **Flash** step, click **Flash firmware** and choose the J-Link. The page checks the image's
+   SHA-256, writes it at address `0x00410000` and restarts the board. You can skip this when the board already runs
+   the page's firmware: after Connect, the page warns when the board runs a different version.
+3. Click **Connect** and choose **NSX Face Blur**. The video starts.
 
 ## Other boards
 

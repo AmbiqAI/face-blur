@@ -1,7 +1,7 @@
 name: Pages
 
-# Builds the Apollo330P firmware and publishes web/ with it to https://ambiqai.github.io/face-blur/, where the
-# board can be flashed and viewed from the browser.
+# Builds the Apollo330P firmware and the web page (web/, a Vite app), and publishes both to
+# https://ambiqai.github.io/face-blur/, where the board can be flashed and viewed from the browser.
 
 on:
   push:
@@ -85,23 +85,44 @@ jobs:
           # The same version string CMake gave the firmware (app/CMakeLists.txt).
           version=$(git -C app describe --always --dirty --abbrev=12)
           python3 tools/stage_firmware.py "app/build/$BOARD/nsx_face_blur_app.bin" --version "$version"
-          cat web/firmware/build-info.json
+          cat web/public/firmware/build-info.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Web page checks
+        working-directory: web
+        run: |
+          npm ci
+          npm run check
+          npm run lint
+          npm run test:unit
+          npx playwright install --with-deps chromium-headless-shell
+          # Builds and serves the page at "/" itself, with the firmware staged above.
+          npm test
 
       - name: Site
+        working-directory: web
+        env:
+          # A project site is served from /<repo>/, so the bundle's asset URLs carry the prefix.
+          BASE_PATH: /${{ github.event.repository.name }}/
         run: |
-          mkdir -p _site
-          cp -R web/. _site/
-          # Cache-busting: every module URL carries this commit.
-          grep -rl --include='*.html' --include='*.js' -- '?v=dev' _site | xargs sed -i "s/?v=dev/?v=${GITHUB_SHA::12}/g"
-          if grep -rq --include='*.html' --include='*.js' -- '?v=dev' _site; then
+          npm run build
+          # Cache-busting for the files Vite does not hash (public/vendor/helia-flash and the import of it):
+          # every module URL carries this commit.
+          grep -rl --include='*.html' --include='*.js' -- '?v=dev' dist | xargs sed -i "s/?v=dev/?v=${GITHUB_SHA::12}/g"
+          if grep -rq --include='*.html' --include='*.js' -- '?v=dev' dist; then
             echo "unstamped ?v=dev left in the site" >&2
             exit 1
           fi
-          touch _site/.nojekyll
+          touch dist/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: web/dist
 
   deploy:
     needs: build
