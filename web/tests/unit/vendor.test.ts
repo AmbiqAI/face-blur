@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
-const dir = new URL("../web/vendor/helia-flash/", import.meta.url);
-const read = (name) => readFileSync(new URL(name, dir));
+const dir = new URL("../../public/vendor/helia-flash/", import.meta.url);
+const read = (name: string) => readFileSync(new URL(name, dir));
 const imports = () => [...read("index.js").toString().matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
 const chunks = () => readdirSync(new URL("chunks/", dir)).filter((name) => name.endsWith(".js"));
 

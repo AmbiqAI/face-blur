@@ -1,0 +1,63 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/* Copyright (c) 2026, Ambiq */
+/*
+ * This app's Tailwind v4 entry.
+ *
+ * Order matches what the Starlight plugin does for a docs site: tokens, then
+ * the semantic layer, then the Tailwind root. The first two are unlayered and
+ * unlayered rules beat every cascade layer, so they stay the source of truth
+ * whatever the Tailwind root wires up underneath.
+ *
+ * `@ambiqai/helia-ui/tailwind.css` pulls in shadcn.css, which is where the
+ * React layer's `bg-card` and `text-muted-foreground` are aliased onto the
+ * tokens and where `@custom-variant dark` is defined. Importing shadcn.css
+ * separately would give Tailwind two roots and emit the utility layer twice.
+ *
+ * `tailwind.css` and not `starlight-tailwind.css`: this app has no Starlight
+ * shell, so it needs neither @astrojs/starlight-tailwind nor the variables
+ * that package supplies. The package sheets carry their own fallbacks for the
+ * Starlight-owned variables they read.
+ */
+
+@import '@ambiqai/helia-ui/tokens.css';
+@import '@ambiqai/helia-ui/semantic.css';
+@import '@ambiqai/helia-ui/tailwind.css';
+
+/*
+ * A docs site gets its baseline from Starlight. An app has no shell, so it
+ * takes Tailwind's: without Preflight the body keeps its 8px margin and every
+ * heading its browser size, which fights the type scale.
+ */
+@import 'tailwindcss/preflight.css' layer(base);
+
+/* Automatic detection is off in the package's entry, so the emitted stylesheet
+ * is a function of this list and nothing else. */
+@source '../**/*.tsx';
+
+/*
+ * The React layer renders into this app's markup, so it is this app's
+ * templates. A `@source` path that reaches into node_modules works in every
+ * form — directory, glob or single file — because an explicit `@source` is not
+ * subject to the ignore rules automatic detection applies. One line per
+ * component is a size choice, not a workaround: `react/*.tsx` scans the whole
+ * layer, and shadcn writes long variant strings into every generated file, so
+ * the glob roughly doubles the emitted stylesheet for components this app
+ * never renders.
+ *
+ * Add a line when a component is first imported; delete it when the last
+ * import goes.
+ */
+@source '../../node_modules/@ambiqai/helia-ui/react/accordion.tsx';
+@source '../../node_modules/@ambiqai/helia-ui/react/alert.tsx';
+@source '../../node_modules/@ambiqai/helia-ui/react/dialog.tsx';
+@source '../../node_modules/@ambiqai/helia-ui/react/progress.tsx';
+@source '../../node_modules/@ambiqai/helia-ui/react/badge.tsx';
+@source '../../node_modules/@ambiqai/helia-ui/react/button.tsx';
+@source '../../node_modules/@ambiqai/helia-ui/react/card.tsx';
+@source '../../node_modules/@ambiqai/helia-ui/react/select.tsx';
+@source '../../node_modules/@ambiqai/helia-ui/react/sonner.tsx';
+
+:root {
+  /* style-lint: allow color -- the one brand value an app owns; it has no token because it differs per product */
+  --helia-product-accent: #009ca0;
+}

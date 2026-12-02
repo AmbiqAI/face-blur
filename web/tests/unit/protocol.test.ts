@@ -17,9 +17,16 @@ import {
   findVendorInterface,
   rgb565ToRgba,
   statusMessage,
-} from "../web/face_blur_device.js";
+} from "../../src/device/protocol.ts";
 
-function packet({ width = 2, height = 1, payload = Uint8Array.of(0, 0xf8, 0xe0, 7), crc, size, flags = 0 } = {}) {
+function packet({
+  width = 2,
+  height = 1,
+  payload = Uint8Array.of(0, 0xf8, 0xe0, 7),
+  crc,
+  size,
+  flags = 0,
+}: { width?: number; height?: number; payload?: Uint8Array; crc?: number; size?: number; flags?: number } = {}) {
   const out = new Uint8Array(HEADER_BYTES + payload.length);
   const view = new DataView(out.buffer);
   view.setUint32(0, WIRE_MAGIC, true);
@@ -57,7 +64,7 @@ test("parses a complete frame", () => {
 });
 
 test("parses a JPEG frame and checks its bounds and markers", () => {
-  const jpeg = new Uint8Array(readFileSync(new URL("./fixtures/camera/ov5640_0.jpg", import.meta.url)));
+  const jpeg = new Uint8Array(readFileSync(new URL("../../../tests/fixtures/camera/ov5640_0.jpg", import.meta.url)));
   const [frame] = new FrameParser().feed(packet({ width: 320, height: 240, payload: jpeg, flags: FLAG_JPEG }));
   assert.equal(frame.jpeg, true);
   assert.deepEqual([...frame.payload], [...jpeg]);
@@ -138,8 +145,8 @@ test("accepts the largest frame and never overruns on a stream of garbage", () =
 test("reports status packets", () => {
   const [status] = new FrameParser().feed(packet({ width: 0, height: 0, payload: new Uint8Array(0), crc: 0, flags: FLAG_CAMERA_DOWN }));
   assert.equal(status.payload.length, 0);
-  assert.match(statusMessage(status.flags), /Camera unavailable/);
-  assert.match(statusMessage(FLAG_MODEL_FAILED), /model failed/);
+  assert.match(statusMessage(status.flags) ?? "", /Camera unavailable/);
+  assert.match(statusMessage(FLAG_MODEL_FAILED) ?? "", /model failed/);
   assert.equal(statusMessage(0), null);
 });
 
@@ -159,13 +166,13 @@ test("finds the vendor interface or returns null", () => {
       ],
     },
   };
-  assert.deepEqual(findVendorInterface(device), { interfaceNumber: 2, alternateSetting: 0, endpointIn: 3 });
-  assert.equal(findVendorInterface({ configuration: { interfaces: [] } }), null);
-  assert.equal(findVendorInterface({}), null);
+  assert.deepEqual(findVendorInterface(device as unknown as USBDevice), { interfaceNumber: 2, alternateSetting: 0, endpointIn: 3 });
+  assert.equal(findVendorInterface({ configuration: { interfaces: [] } } as unknown as USBDevice), null);
+  assert.equal(findVendorInterface({} as unknown as USBDevice), null);
 });
 
-function fakeDevice({ claimFails = false, transferIn } = {}) {
-  const calls = [];
+function fakeDevice({ claimFails = false, transferIn }: { claimFails?: boolean; transferIn?: () => Promise<unknown> } = {}) {
+  const calls: string[] = [];
   return {
     calls,
     configuration: {
@@ -175,14 +182,14 @@ function fakeDevice({ claimFails = false, transferIn } = {}) {
     async close() { calls.push("close"); },
     async claimInterface() { if (claimFails) throw new Error("busy"); calls.push("claim"); },
     async releaseInterface() { calls.push("release"); },
-    async controlTransferOut(setup) { calls.push(`line:${setup.value}`); },
+    async controlTransferOut(setup: { value: number }) { calls.push(`line:${setup.value}`); },
     transferIn: transferIn ?? (() => new Promise(() => {})),
   };
 }
 
 test("close finishes even when a pending read never settles", async () => {
   const device = fakeDevice();
-  const session = new FaceBlurSession(device);
+  const session = new FaceBlurSession(device as unknown as USBDevice);
   await session.open();
   await session.close();
   assert.deepEqual(device.calls, ["open", "claim", "line:1", "line:0", "release", "close"]);
@@ -191,14 +198,14 @@ test("close finishes even when a pending read never settles", async () => {
 
 test("a busy board reports a clear error and closes the device", async () => {
   const device = fakeDevice({ claimFails: true });
-  await assert.rejects(new FaceBlurSession(device).open(), /in use by another viewer/);
+  await assert.rejects(new FaceBlurSession(device as unknown as USBDevice).open(), /in use by another viewer/);
   assert.ok(device.calls.includes("close"));
 });
 
 test("a transfer failure ends the session and reports it", async () => {
   const device = fakeDevice({ transferIn: async () => { throw new Error("gone"); } });
-  const closed = new Promise((resolve) => {
-    new FaceBlurSession(device, { onClosed: resolve }).open();
+  const closed = new Promise<unknown>((resolve) => {
+    new FaceBlurSession(device as unknown as USBDevice, { onClosed: resolve }).open();
   });
-  assert.equal((await closed).message, "gone");
+  assert.equal((await closed as Error).message, "gone");
 });
