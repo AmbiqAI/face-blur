@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
-import { LatencyWindow, summarizeLatency, type LatencyView } from './latency.ts';
+import { LatencySmoother, LatencyWindow, summarizeLatency, type LatencyView } from './latency.ts';
 import { FLAG_FALLBACK, FLAG_JPEG, rgb565ToRgba, statusMessage, type Packet } from './protocol.ts';
 import type { FrameSource } from './source.ts';
 
@@ -18,7 +18,10 @@ export interface StreamSnapshot {
   fps: number;
   inferenceMs: number | null;
   regions: number | null;
-  latency: LatencyView | null;
+  /** Capture to host over the last window, for the headline tile. */
+  captureToHostMs: number | null;
+  /** The latest frame's timings, for the breakdown: it follows every drawn frame. */
+  live: LatencyView | null;
   /** The board could not detect faces and blurs the whole frame. */
   fallback: boolean;
   /** A status packet from the board (camera down, model failed). */
@@ -32,7 +35,8 @@ const EMPTY: StreamSnapshot = {
   fps: 0,
   inferenceMs: null,
   regions: null,
-  latency: null,
+  captureToHostMs: null,
+  live: null,
   fallback: false,
   deviceStatus: null,
   hasFrame: false,
@@ -59,10 +63,12 @@ export function useFaceStream(source: FrameSource): UseFaceStreamResult {
     shown: 0,
     windowStart: 0,
     window: new LatencyWindow(),
+    smoother: new LatencySmoother(),
     image: null as ImageData | null,
     hasFrame: false,
     fallback: false,
     deviceStatus: null as string | null,
+    viewerFps: 0,
   });
 
   const reset = useCallback(() => {
@@ -74,9 +80,11 @@ export function useFaceStream(source: FrameSource): UseFaceStreamResult {
     s.shown = 0;
     s.windowStart = performance.now();
     s.window.reset();
+    s.smoother.reset();
     s.hasFrame = false;
     s.fallback = false;
     s.deviceStatus = null;
+    s.viewerFps = 0;
     setSnapshot(EMPTY);
   }, []);
 
@@ -99,32 +107,31 @@ export function useFaceStream(source: FrameSource): UseFaceStreamResult {
     const drawn = (packet: Packet): void => {
       s.drawn += 1;
       s.shown += 1;
-      if (!s.hasFrame) {
-        s.hasFrame = true;
-        publish({});
-      }
-      const fallback = (packet.flags & FLAG_FALLBACK) !== 0;
-      if (fallback !== s.fallback) {
-        s.fallback = fallback;
-        publish({});
-      }
+      s.hasFrame = true;
+      s.fallback = (packet.flags & FLAG_FALLBACK) !== 0;
       s.window.add(packet.timingsMs);
+      // The tiles are one-second figures. The breakdown follows every drawn frame (one update per frame, which the
+      // display rate already caps), smoothed over the last few frames.
+      const jpeg = (packet.flags & FLAG_JPEG) !== 0;
+      const update: Partial<StreamSnapshot> = {
+        live: summarizeLatency(s.smoother.add(packet.timingsMs), jpeg, s.viewerFps),
+      };
       const now = performance.now();
       if (now - s.windowStart >= WINDOW_MS) {
         const fps = (s.shown * 1000) / (now - s.windowStart);
         const average = s.window.average();
         s.shown = 0;
         s.windowStart = now;
+        s.viewerFps = fps;
         s.window.reset();
-        publish({
-          fps,
-          inferenceMs: packet.timingsMs.inference,
-          regions: packet.regions,
-          latency: average
-            ? summarizeLatency(average, (packet.flags & FLAG_JPEG) !== 0, fps)
-            : null,
-        });
+        update.fps = fps;
+        update.inferenceMs = packet.timingsMs.inference;
+        update.regions = packet.regions;
+        update.captureToHostMs = average
+          ? (summarizeLatency(average, jpeg, fps)?.captureToHostMs ?? null)
+          : null;
       }
+      publish(update);
     };
 
     const present = (packet: Packet): void => {

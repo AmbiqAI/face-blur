@@ -3,7 +3,7 @@
 export const DEMO_INFO = {
   model: 'face_blur_dct (JPEG-domain)',
   input: '320 x 240 JPEG, read as a 40 x 30 grid of 8 x 8 blocks',
-  macs: '36.2 M multiply-accumulates, 25 layers',
+  macs: '36.2 M MACs, 25 layers',
   weights: '198,276 bytes (INT8)',
   scratch: '80 KB DTCM + 240 KB SRAM, no heap',
   image: '351,628 bytes',

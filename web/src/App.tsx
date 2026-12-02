@@ -7,7 +7,6 @@ import { Toaster } from '@ambiqai/helia-ui/react/sonner';
 
 import { AboutDemo } from './components/AboutDemo';
 import { BrandFooter } from './components/BrandFooter';
-import { HeroLine } from './components/HeroLine';
 import { LatencyBreakdown } from './components/LatencyBreakdown';
 import { PlatformBand } from './components/PlatformBand';
 import { SetupDialog } from './components/SetupDialog';
@@ -178,7 +177,7 @@ export default function App() {
         onDisconnect={() => void disconnect()}
         connectDisabled={connectDisabled}
       />
-      <HeroLine />
+      <PlatformBand />
 
       <main className="mx-auto grid w-full max-w-7xl flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-3">
@@ -226,13 +225,12 @@ export default function App() {
         <aside className="flex min-w-0 flex-col gap-4">
           <StatsTiles snapshot={snapshot} />
           <Accordion type="multiple" className="rounded-lg border border-hairline bg-surface-card">
-            <LatencyBreakdown view={snapshot.latency} />
+            <LatencyBreakdown view={snapshot.live} />
             <AboutDemo offeredVersion={offered} boardVersion={running} />
           </Accordion>
         </aside>
       </main>
 
-      <PlatformBand />
       <BrandFooter />
 
       <SetupDialog

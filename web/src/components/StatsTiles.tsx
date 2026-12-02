@@ -27,7 +27,7 @@ export function StatsTiles({ snapshot }: { snapshot: StreamSnapshot }) {
           <Tile label="Frame rate" value={snapshot.fps > 0 ? snapshot.fps.toFixed(1) : dash} testId="stat-fps" />
           <Tile
             label="Latency"
-            value={snapshot.latency ? `${snapshot.latency.captureToHostMs.toFixed(0)} ms` : dash}
+            value={snapshot.captureToHostMs === null ? dash : `${snapshot.captureToHostMs.toFixed(0)} ms`}
             testId="stat-latency"
           />
           <Tile

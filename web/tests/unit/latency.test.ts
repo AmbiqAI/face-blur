@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { TIMING_FIELDS, type TimingsMs } from "../../src/device/protocol.ts";
-import { LatencyWindow, SERIAL_STAGES, summarizeLatency } from "../../src/device/latency.ts";
+import { LatencySmoother, LatencyWindow, SERIAL_STAGES, summarizeLatency } from "../../src/device/latency.ts";
 
 function timings(patch: Partial<TimingsMs> = {}): TimingsMs {
   const base = Object.fromEntries(TIMING_FIELDS.map((k) => [k, 0])) as TimingsMs;
@@ -83,4 +83,37 @@ test("optional stages are left out when they are zero, and the labels follow the
   assert.ok(labels(jpeg).includes("Entropy decode"));
   assert.ok(labels(pixel).includes("JPEG decode"));
   assert.ok(labels(pixel).includes("USB downsample"));
+});
+
+test("the smoother starts at the first frame, converges and does not follow single outliers", () => {
+  const smoother = new LatencySmoother(0.1);
+  assert.equal(smoother.add(timings({ inference: 70 })).inference, 70);
+  let value = 0;
+  for (let i = 0; i < 80; i += 1) value = smoother.add(timings({ inference: 80 })).inference;
+  assert.ok(Math.abs(value - 80) < 0.01, `converged to ${String(value)}`);
+  const afterSpike = smoother.add(timings({ inference: 120 })).inference;
+  assert.ok(afterSpike > 80 && afterSpike < 85, `one outlier moved it to ${String(afterSpike)}`);
+});
+
+test("the smoother is steadier than the raw frames", () => {
+  const smoother = new LatencySmoother();
+  const raw: number[] = [];
+  const smooth: number[] = [];
+  for (let i = 0; i < 200; i += 1) {
+    const inference = 73 + (i % 2 === 0 ? 3 : -3); // alternating frames
+    raw.push(inference);
+    smooth.push(smoother.add(timings({ inference })).inference);
+  }
+  const spread = (values: number[]) => Math.max(...values) - Math.min(...values);
+  assert.ok(spread(smooth.slice(50)) < spread(raw.slice(50)) / 4);
+});
+
+test("the smoother restarts after a reset and refuses a bad weight", () => {
+  const smoother = new LatencySmoother();
+  smoother.add(timings({ inference: 90 }));
+  smoother.reset();
+  assert.equal(smoother.add(timings({ inference: 60 })).inference, 60);
+  assert.throws(() => new LatencySmoother(0), RangeError);
+  assert.throws(() => new LatencySmoother(1.5), RangeError);
+  assert.throws(() => new LatencySmoother(Number.NaN), RangeError);
 });

@@ -31,10 +31,10 @@ test('the page advertises the heliaAI platform without any interaction', async (
   const tag = page.getByTestId('platform-tag');
   await expect(tag).toBeVisible();
   await expect(tag).toHaveText('heliaAI platform');
-  await expect(page.getByTestId('hero-cta')).toBeVisible();
-  await page.getByTestId('platform-band').scrollIntoViewIfNeeded();
+  // The platform band is the first thing under the top bar, visible without scrolling.
+  await expect(page.getByTestId('platform-band')).toBeInViewport();
   await expect(page.getByTestId('platform-band')).toContainText('Built on the heliaAI platform');
-  await expect(page.getByTestId('band-cta')).toBeVisible();
+  await expect(page.getByTestId('band-cta')).toBeInViewport();
   await expect(page.getByTestId('brand-footer')).toBeVisible();
   await expect(page.getByRole('img', { name: 'Ambiq' })).toBeVisible();
 
@@ -84,8 +84,15 @@ test('the simulated stream fills the dashboard and the sections open', async ({ 
   await page.getByRole('button', { name: /Latency breakdown/ }).click();
   await expect(page.getByTestId('latency-rows')).toBeVisible();
   await expect(page.getByTestId('latency-rows')).toContainText('Capture to host');
+  // The breakdown follows every drawn frame, so its values move within a second.
+  const seen = new Set<string>();
+  for (let i = 0; i < 12; i += 1) {
+    seen.add((await page.locator('[data-testid="latency-rows"] [title="Inference"]').textContent()) ?? '');
+    await page.waitForTimeout(100);
+  }
+  expect(seen.size).toBeGreaterThan(2);
   await page.getByRole('button', { name: 'About this demo' }).click();
-  await expect(page.getByTestId('about-item')).toContainText('36.2 M multiply-accumulates');
+  await expect(page.getByTestId('about-item')).toContainText('36.2 M MACs');
 
   // Frames are drawn at display rate or slower, never one render per received packet beyond that.
   const before = await drawn(page);
@@ -163,5 +170,21 @@ for (const viewport of [
         fullPage: true,
       });
     }
+  });
+}
+
+for (const width of [1280, 1600, 1920]) {
+  test(`the platform band lines up with the dashboard below it at ${String(width)}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/?source=simulated');
+    const band = await page.getByTestId('platform-band').locator('[data-slot="card"]').boundingBox();
+    const video = await page.getByTestId('video-panel').boundingBox();
+    const stats = await page.getByTestId('stream-stats').boundingBox();
+    expect(band && video && stats).toBeTruthy();
+    if (!band || !video || !stats) return;
+    expect(Math.abs(band.x - video.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(band.x + band.width - (stats.x + stats.width))).toBeLessThanOrEqual(1);
+    // Thin: the band leaves the video in view on a laptop-height screen.
+    expect(band.height).toBeLessThan(240);
   });
 }

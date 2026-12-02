@@ -78,6 +78,35 @@ export class LatencyWindow {
   }
 }
 
+/** Weight of the newest frame in the live breakdown: about the last ten frames, so the figures move but do not jitter. */
+export const BREAKDOWN_SMOOTHING = 0.1;
+
+// An exponential moving average of the per-frame timings, for the breakdown that follows every frame.
+export class LatencySmoother {
+  private value: TimingsMs | null = null;
+  private readonly weight: number;
+
+  constructor(weight: number = BREAKDOWN_SMOOTHING) {
+    if (!(weight > 0 && weight <= 1)) throw new RangeError('smoothing weight must be in (0, 1]');
+    this.weight = weight;
+  }
+
+  /** Folds one frame's timings in and returns the smoothed timings. */
+  add(timings: TimingsMs): TimingsMs {
+    const value = this.value;
+    if (value === null) {
+      this.value = { ...timings };
+      return { ...timings };
+    }
+    for (const key of TIMING_FIELDS) value[key] += this.weight * (timings[key] - value[key]);
+    return { ...value };
+  }
+
+  reset(): void {
+    this.value = null;
+  }
+}
+
 export function summarizeLatency(
   avg: TimingsMs,
   jpeg: boolean,

@@ -66,7 +66,7 @@ export function LatencyBreakdown({ view }: { view: LatencyView | null }) {
               </div>
             ))}
             <p className="text-caption text-ink-muted">
-              One-second averages from the board's timers, in milliseconds. Parallel stages overlap the pipeline and
+              A running average over the last few frames, from the board's timers, in milliseconds. Parallel stages overlap the pipeline and
               are not part of the frame time.
             </p>
           </div>
