@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash, webcrypto } from "node:crypto";
 import test from "node:test";
 
-import { boardVersion, parseBuildInfo, verifyImage } from "../web/firmware.js";
+import { boardVersion, parseBuildInfo, verifyImage } from "../../src/device/firmware.ts";
 
 const image = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]).buffer;
 const good = {
@@ -16,7 +16,7 @@ const good = {
   version: "129b624b9c43",
   built: "2026-12-01T00:00:00Z",
 };
-const digest = (alg, data) => webcrypto.subtle.digest(alg, data);
+const digest = (alg: string, data: ArrayBuffer) => webcrypto.subtle.digest(alg, data);
 
 test("a valid build info is accepted", () => {
   assert.equal(parseBuildInfo(good).version, "129b624b9c43");

@@ -25,7 +25,7 @@ else()
 endif()
 
 # WebUSB landing page: Chrome offers to open it when the board is plugged in. The default is the project's
-# GitHub Pages site; local development uses http://localhost:8010/ (tools/serve.py).
+# GitHub Pages site; local development uses http://localhost:8010/ (`npm run dev -- --port 8010` in web/, or tools/serve.py).
 set(NSX_FB_WEBUSB_URL "https://ambiqai.github.io/face-blur/" CACHE STRING "WebUSB landing page (http:// or https://)")
 if(NOT NSX_FB_WEBUSB_URL MATCHES "^(https?)://([A-Za-z0-9._~:/-]+)$")
     message(FATAL_ERROR "NSX_FB_WEBUSB_URL must be http:// or https:// followed by host and path: ${NSX_FB_WEBUSB_URL}")

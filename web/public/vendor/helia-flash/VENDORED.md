@@ -1,6 +1,6 @@
 # helia-flash (vendored)
 
-Browser J-Link flashing for the web page's Step 1. Built with `npm ci && npm run build` from AmbiqAI helia-flash at
+Browser J-Link flashing for the web page's Set up board dialog. Built with `npm ci && npm run build` from AmbiqAI helia-flash at
 commit `0782b74`, which includes the Apollo330P fixes (AmbiqAI/helia-flash#6); licensed under Apache-2.0
 (`LICENSE`), with the notices in `NOTICE` and `THIRD_PARTY_NOTICES.md`.
 

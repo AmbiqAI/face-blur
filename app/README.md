@@ -38,7 +38,7 @@ fps <fps> frames <n> dropped <n> fallback <n> infer_err <n> cam_err <n> arena <b
 ## USB stream
 
 The board sends on a vendor bulk IN endpoint. Each message is an 80-byte little-endian header followed by
-`payload_bytes` of payload. The web page parses it in `web/face_blur_device.js`; `tools/view.py` does the same from Python.
+`payload_bytes` of payload. The web page parses it in `web/src/device/protocol.ts`; `tools/view.py` does the same from Python.
 
 | Offset | Field | Type | Meaning |
 |---|---|---|---|
